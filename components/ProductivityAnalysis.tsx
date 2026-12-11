@@ -62,7 +62,7 @@ const ProductivityAnalysis: React.FC<ProductivityAnalysisProps> = ({ productivit
                                 formatter={(value: number) => [`${value.toFixed(CHART_CONFIG.DECIMAL_PLACES)}h`, t(TOOLTIP_LABELS.HOURS)]}
                                 {...ct.tooltip}
                             />
-                            <Bar dataKey="value" name={t(CHART_LABELS.WORK_TIME)} radius={[3, 3, 0, 0]}>
+                            <Bar isAnimationActive={false} dataKey="value" name={t(CHART_LABELS.WORK_TIME)} radius={[3, 3, 0, 0]}>
                                 {productivityPatterns.hourlyData.map((entry, index) => (
                                     <Cell
                                         key={`cell-${index}`}
@@ -93,7 +93,7 @@ const ProductivityAnalysis: React.FC<ProductivityAnalysisProps> = ({ productivit
                                 formatter={(value: number) => [`${value.toFixed(CHART_CONFIG.DECIMAL_PLACES)}h`, t(TOOLTIP_LABELS.HOURS)]}
                                 {...ct.tooltip}
                             />
-                            <Bar dataKey="value" name={t(CHART_LABELS.WORK_TIME)} radius={[3, 3, 0, 0]}>
+                            <Bar isAnimationActive={false} dataKey="value" name={t(CHART_LABELS.WORK_TIME)} radius={[3, 3, 0, 0]}>
                                 {productivityPatterns.weeklyData.map((entry, index) => (
                                     <Cell
                                         key={`cell-${index}`}

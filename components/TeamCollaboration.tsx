@@ -101,7 +101,7 @@ const TeamCollaboration: React.FC<TeamCollaborationProps> = ({
                                 {...ct.tooltip}
                             />
                             <Legend wrapperStyle={{ color: ct.axis, fontSize: 12 }} />
-                            <Bar dataKey="averageMembers" name={t(CHART_LABELS.TEAM_SIZE)} radius={[3, 3, 0, 0]}>
+                            <Bar isAnimationActive={false} dataKey="averageMembers" name={t(CHART_LABELS.TEAM_SIZE)} radius={[3, 3, 0, 0]}>
                                 {averageTeamMembersData.map((entry, index) => (
                                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                 ))}

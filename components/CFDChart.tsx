@@ -76,8 +76,8 @@ export default function CFDChart({ data }: Props) {
                             cursor={false}
                         />
                         <Legend wrapperStyle={{ fontSize: 12 }} />
-                        <Area type="monotone" dataKey="opened" name={t('Offen (kumuliert)')} stackId="1" stroke={COLORS.PRIMARY[0]} fill={COLORS.PRIMARY[0]} fillOpacity={0.35} />
-                        <Area type="monotone" dataKey="closed" name={t('Geschlossen (kumuliert)')} stackId="2" stroke={COLORS.PRIMARY[1]} fill={COLORS.PRIMARY[1]} fillOpacity={0.35} />
+                        <Area isAnimationActive={false} type="monotone" dataKey="opened" name={t('Offen (kumuliert)')} stackId="1" stroke={COLORS.PRIMARY[0]} fill={COLORS.PRIMARY[0]} fillOpacity={0.35} />
+                        <Area isAnimationActive={false} type="monotone" dataKey="closed" name={t('Geschlossen (kumuliert)')} stackId="2" stroke={COLORS.PRIMARY[1]} fill={COLORS.PRIMARY[1]} fillOpacity={0.35} />
                     </AreaChart>
                 </ResponsiveContainer>
             )}

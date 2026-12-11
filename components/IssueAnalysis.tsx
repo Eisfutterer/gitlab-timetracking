@@ -73,7 +73,7 @@ const IssueAnalysis: React.FC<IssueAnalysisProps> = ({ issueComplexityData, COLO
                                 {...ct.tooltip}
                             />
                             <Legend wrapperStyle={{ color: ct.axis, fontSize: 12 }} />
-                            <Bar dataKey="averageTime" name={t(CHART_LABELS.AVERAGE_TIME_PER_ISSUE)} radius={[3, 3, 0, 0]}>
+                            <Bar isAnimationActive={false} dataKey="averageTime" name={t(CHART_LABELS.AVERAGE_TIME_PER_ISSUE)} radius={[3, 3, 0, 0]}>
                                 {issueComplexityData.map((entry, index) => (
                                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                 ))}

@@ -68,7 +68,7 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
                     <div style={{ width: 200, height: 200 }}>
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
-                                <Pie
+                                <Pie isAnimationActive={false}
                                     dataKey="value"
                                     data={pieData}
                                     outerRadius={85}
@@ -136,7 +136,7 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
                                 cursor={false}
                                 wrapperStyle={{ zIndex: 50 }}
                             />
-                            <Radar
+                            <Radar isAnimationActive={false}
                                 name={t("Ø Team")}
                                 dataKey="Durchschnitt"
                                 stroke="#8884d8"
@@ -165,7 +165,7 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
                                     <RadarChart data={personData} cx="50%" cy="50%" outerRadius="65%">
                                         <PolarGrid stroke={ct.grid} />
                                         <PolarAngleAxis dataKey="category" tickFormatter={t} tick={{ fill: ct.axis, fontSize: 9 }} />
-                                        <Radar dataKey="value" stroke={color} fill={color} fillOpacity={0.3} />
+                                        <Radar isAnimationActive={false} dataKey="value" stroke={color} fill={color} fillOpacity={0.3} />
                                     </RadarChart>
                                 </ResponsiveContainer>
                             </div>

@@ -2,54 +2,23 @@
 
 import React, { useState, useCallback, useEffect, useRef, Suspense } from 'react';
 import { useTheme } from 'next-themes';
-import { COLORS, TIME_CONFIG } from '../config/dashboardConfig';
-import { ChartData } from '../lib/processData';
-import { Issue, Epic } from '../types/dashboard';
 import {
     BarChart2, Moon, Sun, RefreshCw, Presentation,
-    ChevronLeft, ChevronRight, Wrench,
+    ChevronLeft, ChevronRight, Wrench, FileDown,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAutoRefresh } from '@/lib/hooks';
-import dynamic from 'next/dynamic';
 import LazySection from './LazySection';
 import LanguageButton from './LanguageButton';
 import { UiText, useLanguage } from './LanguageProvider';
 
-import ProjectOverview from './ProjectOverview';
-import DetailedActivity from './DetailedActivity';
-import EpicGraph from './EpicGraph';
 import SystemStatus from './SystemStatus';
 import PresentationControls from './PresentationControls';
 import DateFilterBar from './DateFilterBar';
 
-import UserCategoryMatrix from './UserCategoryMatrix';
-import ReportButton from './ReportButton';
-import RiskyIssues from './RiskyIssues';
-import FocusCard from './FocusCard';
-import DashboardSkeleton from './DashboardSkeleton';
-
-const TimeSeriesCharts = dynamic(() => import('./TimeSeriesCharts'));
-const ProductivityAnalysis = dynamic(() => import('./ProductivityAnalysis'));
-const TeamCollaboration = dynamic(() => import('./TeamCollaboration'));
-const IssueAnalysis = dynamic(() => import('./IssueAnalysis'));
-const IssueTimeAnalysis = dynamic(() => import('./IssueTimeAnalysis'));
-const Leaderboard = dynamic(() => import('./Leaderboard'));
-const GroupComparison = dynamic(() => import('./GroupComparison'));
-const RadarCategoryChart = dynamic(() => import('./RadarCategoryChart'));
-const CFDChart = dynamic(() => import('./CFDChart'));
-
-interface DashboardShellProps extends ChartData {
-    issues: Issue[];
-    ganttIssues: Issue[];
-    epics: Epic[];
-}
-
-const formatTime = (seconds: number): string => {
-    const hours = Math.floor(seconds / TIME_CONFIG.SECONDS_PER_HOUR);
-    const minutes = Math.floor((seconds % TIME_CONFIG.SECONDS_PER_HOUR) / TIME_CONFIG.SECONDS_PER_MINUTE);
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}h`;
-};
+import DashboardSection, { StreamedDashboardProps, preloadEpicView } from './DashboardSection';
+import StreamedReportButton from './StreamedReportButton';
+import SectionErrorBoundary from './SectionErrorBoundary';
 
 const SECTIONS = [
     { id: 'epics',         label: 'Epics & Issues' },
@@ -64,43 +33,77 @@ const SECTIONS = [
     { id: 'groups',        label: 'Gruppen-Vergleich' },
 ];
 
-const DashboardShell: React.FC<DashboardShellProps> = ({
-    pieData, lineData, barData, heatmapData, projectMetrics,
-        averageTeamMembersData, issueComplexityData, collaborationData,
-        productivityPatterns, leaderboard,
-        labelsTimeline, labelsTimelineKeys,
-        userCategoryMatrix, userCategoryKeys,
-        cfdData, issues, ganttIssues, epics, personDetails,
-}) => {
+const DashboardShell: React.FC<StreamedDashboardProps> = ({ epicData, chartData, requestKey = '' }) => {
     const { t } = useLanguage();
     const { resolvedTheme, setTheme } = useTheme();
     const [activeSection, setActiveSection] = useState<string>('epics');
     const navItemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+    const mainRef = useRef<HTMLElement>(null);
     const [collapsed, setCollapsed] = useState(false);
     const [presentationMode, setPresentationMode] = useState(false);
     const [presentationIndex, setPresentationIndex] = useState(0);
     const [statusOpen, setStatusOpen] = useState(false);
     const { manualRefresh, isRefreshing, refreshError } = useAutoRefresh(false);
+    const [epicLayoutData, setEpicLayoutData] = useState<StreamedDashboardProps['epicData'] | null>(null);
+    const markEpicRendered = useCallback(() => { setEpicLayoutData(epicData); }, [epicData]);
+    useEffect(() => { void preloadEpicView().catch(() => {}); }, []);
+    const [pendingTracks, setPendingTracks] = useState({ epics: true, statistics: true });
+    useEffect(() => {
+        let active = true;
+        setPendingTracks({ epics: true, statistics: true });
+        const finish = (track: 'epics' | 'statistics') => {
+            if (active) setPendingTracks(current => ({ ...current, [track]: false }));
+        };
+        // Both rejection handlers prevent orphaned/unhandled stream errors. Local
+        // boundaries show the failure rather than pretending a partial track succeeded.
+        void epicData.then(() => finish('epics'), () => finish('epics'));
+        void chartData.then(() => finish('statistics'), () => finish('statistics'));
+        return () => { active = false; };
+    }, [epicData, chartData]);
 
     // Scrollspy — update activeSection as sections enter the viewport
     useEffect(() => {
-        const onScroll = () => {
+        const root = mainRef.current;
+        if (!root) return;
+        let frame = 0;
+        const update = () => {
             let active = SECTIONS[0].id;
             for (const { id } of SECTIONS) {
-                const el = document.getElementById(`section-${id}`);
-                if (el && el.getBoundingClientRect().top <= 120) active = id;
+                // SSR streaming can temporarily leave hidden duplicate IDs in the DOM.
+                // Only inspect this mounted shell, not a hidden server/fallback tree.
+                const el = root.querySelector<HTMLElement>(`#section-${id}`);
+                const rect = el?.getBoundingClientRect();
+                if (rect && rect.height > 0 && rect.top <= 120) active = id;
             }
+            if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) active = SECTIONS[SECTIONS.length - 1].id;
             setActiveSection(active);
         };
-
-        window.addEventListener('scroll', onScroll, { passive: true });
-        onScroll();
-        return () => window.removeEventListener('scroll', onScroll);
-    }, []);
+        const schedule = () => {
+            if (!frame) frame = requestAnimationFrame(() => { frame = 0; update(); });
+        };
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+        observer?.observe(root);
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+        schedule();
+        return () => {
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+            observer?.disconnect();
+            if (frame) cancelAnimationFrame(frame);
+        };
+    }, [presentationMode]);
 
     // Scroll active nav item into view when scrollspy changes it
     useEffect(() => {
-        navItemRefs.current[activeSection]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        const item = navItemRefs.current[activeSection];
+        const nav = item?.closest('nav');
+        if (!item || !nav) return;
+        const itemRect = item.getBoundingClientRect();
+        const navRect = nav.getBoundingClientRect();
+        // Scroll only the sidebar container; never interrupt the document's scroll.
+        if (itemRect.top < navRect.top) nav.scrollTop -= navRect.top - itemRect.top;
+        else if (itemRect.bottom > navRect.bottom) nav.scrollTop += itemRect.bottom - navRect.bottom;
     }, [activeSection]);
 
     const enterPresentation = useCallback(() => {
@@ -131,48 +134,11 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
         return () => window.removeEventListener('keydown', handler);
     }, [presentationMode, exitPresentation]);
 
-    // Wait for client theme/hydration, without an artificial minimum loading delay.
-    const [mounted, setMounted] = useState(false);
-    useEffect(() => {
-        setMounted(true);
-    }, []);
-
-    // ── All hooks above this line ─────────────────────────────────────────────
-    if (!mounted) return <DashboardSkeleton />;
-
     const handleSectionChange = (id: string) => {
         setActiveSection(id);
-        const el = document.getElementById(`section-${id}`);
+        const el = mainRef.current?.querySelector(`#section-${id}`);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
-
-    const sectionContent: Record<string, React.ReactNode> = {
-        epics: <EpicGraph epics={epics} issues={ganttIssues} />,
-        overview: <ProjectOverview projectMetrics={projectMetrics} issues={issues} />,
-        activity: <DetailedActivity heatmapData={heatmapData} HEATMAP_COLORS={[...COLORS.HEATMAP]} formatTime={formatTime} />,
-        timeseries: <TimeSeriesCharts projectMetrics={projectMetrics} lineData={lineData} barData={barData} TEAM_COLORS={[...COLORS.TEAM]} COLORS={[...COLORS.PRIMARY]} />,
-        team: (
-            <div className="space-y-6">
-                <FocusCard personDetails={personDetails} projectMetrics={projectMetrics} />
-                <RadarCategoryChart userCategoryMatrix={userCategoryMatrix} keys={userCategoryKeys} pieData={pieData} />
-                <UserCategoryMatrix rows={userCategoryMatrix} keys={userCategoryKeys} />
-            </div>
-        ),
-        productivity: <ProductivityAnalysis productivityPatterns={productivityPatterns} />,
-        collaboration: <TeamCollaboration collaborationData={collaborationData} averageTeamMembersData={averageTeamMembersData} COLORS={[...COLORS.PRIMARY]} />,
-        issues: (
-            <div className="space-y-6">
-                <IssueAnalysis issueComplexityData={issueComplexityData} COLORS={[...COLORS.PRIMARY]} />
-                <IssueTimeAnalysis issues={issues} />
-                <CFDChart data={cfdData} />
-                <RiskyIssues issues={issues} leaderboard={leaderboard} userCategoryMatrix={userCategoryMatrix} />
-            </div>
-        ),
-        leaderboard: <Leaderboard leaderboard={leaderboard} personDetails={personDetails} projectMetrics={projectMetrics} />,
-        groups: <GroupComparison />,
-    };
-
-    const chartData = { issues, pieData, lineData, barData, heatmapData, projectMetrics, averageTeamMembersData, issueComplexityData, collaborationData, productivityPatterns, leaderboard, labelsTimeline, labelsTimelineKeys, userCategoryMatrix, userCategoryKeys, cfdData, personDetails };
 
     if (presentationMode) {
         const currentId = SECTIONS[presentationIndex]?.id;
@@ -180,9 +146,11 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
             <div className="relative flex min-h-screen flex-col bg-background">
                 <div className="flex-1 overflow-auto px-8 py-10">
                     <h1 className="mb-6 text-2xl font-bold text-foreground">{t(SECTIONS[presentationIndex]?.label ?? '')}</h1>
-                    <Suspense fallback={<div role="status" className="min-h-56"><UiText text={"Abschnitt wird geladen…"} /></div>}>
-                        {currentId && sectionContent[currentId]}
-                    </Suspense>
+                    <SectionErrorBoundary key={currentId} resetKey={currentId === 'epics' ? epicData : chartData}>
+                        <Suspense fallback={<div role="status" className="min-h-56"><UiText text={"Abschnitt wird geladen…"} /></div>}>
+                            {currentId && <DashboardSection id={currentId} epicData={epicData} chartData={chartData} />}
+                        </Suspense>
+                    </SectionErrorBoundary>
                 </div>
                 <PresentationControls
                     sections={SECTIONS}
@@ -284,11 +252,13 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
                             <RefreshCw className={cn('h-4 w-4', isRefreshing && 'animate-spin')} />
                         </button>
 
-                        <Suspense fallback={null}>
-                            <span title={t("Report herunterladen")}>
-                                <ReportButton data={chartData} />
-                            </span>
-                        </Suspense>
+                        <SectionErrorBoundary key={requestKey} resetKey={chartData} fallback={<button disabled className="h-9 w-9" title={t('Reportdaten nicht verfügbar.')}><FileDown className="mx-auto h-4 w-4" /></button>}>
+                            <Suspense fallback={<button disabled className="h-9 w-9" title={t('Daten werden geladen...')} aria-label={t('Report herunterladen')}><FileDown className="mx-auto h-4 w-4" /></button>}>
+                                {pendingTracks.statistics || isRefreshing
+                                    ? <button disabled className="h-9 w-9" title={t('Daten werden geladen...')} aria-label={t('Report herunterladen')}><FileDown className="mx-auto h-4 w-4" /></button>
+                                    : <StreamedReportButton data={chartData} />}
+                            </Suspense>
+                        </SectionErrorBoundary>
 
                         <button
                             onClick={enterPresentation}
@@ -319,15 +289,18 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
             </aside>
 
             {/* Main content */}
-            <main className={cn(
+            <main ref={mainRef} aria-busy={pendingTracks.epics || pendingTracks.statistics} className={cn(
                 'flex-1 min-w-0 transition-all duration-200',
                 collapsed ? 'ml-14' : 'ml-52'
             )}>
                 <div className="mx-auto max-w-screen-xl px-6 py-8 space-y-6">
                     {SECTIONS.map(s => (
-                        <section key={s.id} id={`section-${s.id}`}>
-                            <LazySection title={s.label} eager={s.id === 'epics' || s.id === 'overview'} forceRender={activeSection === s.id}>
-                                {sectionContent[s.id]}
+                        <section key={s.id} id={`section-${s.id}`} className="scroll-mt-6">
+                            <LazySection title={s.label} eager={s.id === 'epics' || s.id === 'overview'} forceRender={activeSection === s.id}
+                                observe={epicLayoutData === epicData && !pendingTracks.statistics}>
+                                <SectionErrorBoundary resetKey={s.id === 'epics' ? epicData : chartData} onError={s.id === 'epics' ? markEpicRendered : undefined}>
+                                    <DashboardSection id={s.id} epicData={epicData} chartData={chartData} onEpicRendered={s.id === 'epics' ? markEpicRendered : undefined} />
+                                </SectionErrorBoundary>
                             </LazySection>
                         </section>
                     ))}
@@ -341,6 +314,9 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
             </main>
 
             {statusOpen && <SystemStatus onClose={() => setStatusOpen(false)} />}
+            {(pendingTracks.epics || pendingTracks.statistics) && <div role="status" className="fixed top-4 right-4 z-30 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+                {t('Daten werden geladen...')}
+            </div>}
             {refreshError && <div role="alert" className="fixed bottom-4 right-4 z-50 rounded-md bg-destructive p-4 text-destructive-foreground">{t(refreshError)}</div>}
         </div>
     );

@@ -113,7 +113,7 @@ const TimeSeriesCharts: React.FC<TimeSeriesChartsProps> = ({
                             />
                             <Legend wrapperStyle={{ color: ct.axis, fontSize: 12 }} />
                             {barData.map((entry, index) => (
-                                <Line
+                                <Line isAnimationActive={false}
                                     key={index}
                                     type="monotone"
                                     dataKey={entry.name}
@@ -154,7 +154,7 @@ const TimeSeriesCharts: React.FC<TimeSeriesChartsProps> = ({
                             {categoryKeys.map((category, index) => {
                                 const color = CFG_COLORS.CATEGORY[category as keyof typeof CFG_COLORS.CATEGORY] ?? COLORS[index % COLORS.length];
                                 return (
-                                    <Area
+                                    <Area isAnimationActive={false}
                                         key={category}
                                         type="monotone"
                                         dataKey={category}
