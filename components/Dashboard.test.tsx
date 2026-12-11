@@ -16,16 +16,41 @@ beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(fetchGroupMembers).mockResolvedValue([alice]);
     vi.mocked(fetchAllIssues).mockResolvedValue([makeIssue()]);
-    vi.mocked(fetchAllTimelogs).mockResolvedValue([makeTimelog({ user: alice })]);
+    vi.mocked(fetchAllTimelogs).mockResolvedValue([makeTimelog({ id: 'log-1', user: alice })]);
     vi.mocked(fetchEpics).mockResolvedValue([]);
     vi.mocked(fetchAllGroupPaths).mockResolvedValue(['g/one', 'g/two']);
 });
 
 async function dashboard(params: DashboardSearchParams = {}) {
-    return Dashboard({ searchParams: Promise.resolve(params) });
+    const result = await Dashboard({ searchParams: Promise.resolve(params) });
+    if (!result.props.chartData) return result;
+    const [chartData, epicData] = await Promise.all([result.props.chartData, result.props.epicData]);
+    return { ...result, props: { ...chartData, epics: epicData.epics, ganttIssues: epicData.issues } };
 }
 
 describe('dashboard data orchestration', () => {
+    it('returns the shell without waiting for group discovery or any GitLab data', async () => {
+        let resolve!: (paths: string[]) => void;
+        vi.mocked(fetchAllGroupPaths).mockReturnValueOnce(new Promise(done => { resolve = done; }));
+        const result = await Dashboard({ searchParams: Promise.resolve({}) });
+        expect(result.props.epicData).toBeInstanceOf(Promise);
+        expect(result.props.chartData).toBeInstanceOf(Promise);
+        expect(fetchAllIssues).not.toHaveBeenCalled();
+        resolve(['g/one']);
+        await Promise.all([result.props.epicData, result.props.chartData]);
+    });
+    it('streams epic data before a delayed member/timelog track finishes', async () => {
+        let resolve!: (members: typeof alice[]) => void;
+        vi.mocked(fetchGroupMembers).mockReturnValueOnce(new Promise(done => { resolve = done; }));
+        const result = await Dashboard({ searchParams: Promise.resolve({ group: 'g/one' }) });
+        let chartsReady = false;
+        result.props.chartData.then(() => { chartsReady = true; });
+        expect((await result.props.epicData).issues).toHaveLength(1);
+        expect(chartsReady).toBe(false);
+        resolve([alice]);
+        await result.props.chartData;
+        expect(chartsReady).toBe(true);
+    });
     it('defaults to all course groups when no group is selected', async () => {
         const result = await dashboard();
         expect(fetchAllGroupPaths).toHaveBeenCalledOnce();
@@ -55,7 +80,7 @@ describe('dashboard data orchestration', () => {
             makeTimelog({ user: { name: 'Alice', username: 'outsider' } }),
             makeTimelog({ user: { name: 'Alice' } }),
             makeTimelog({ user: alice, spentAt: '2026-11-02T23:59:59Z' }),
-        ]);
+        ].map((log, i) => ({ ...log, id: `log-${i}` })));
         const result = await dashboard({ from: '2026-11-03', to: '2026-11-09', mode: 'custom' });
         expect(result.props.leaderboard[0].hours).toBe(1);
         expect(result.props.lineData).toHaveLength(1);
@@ -66,9 +91,9 @@ describe('dashboard data orchestration', () => {
             makeTimelog({ user: alice, spentAt: '2026-10-27T12:00:00Z', timeSpent: 7200 }),
             makeTimelog({ user: alice, spentAt: '2026-11-09T23:30:00Z' }),
             makeTimelog({ user: alice, spentAt: '2026-11-10T00:00:00Z', timeSpent: 10800 }),
-        ]);
+        ].map((log, i) => ({ ...log, id: `log-${i}` })));
         const result = await dashboard({ from: '2026-11-03', to: '2026-11-09', mode: 'vlw' });
-        expect(fetchAllTimelogs).toHaveBeenCalledOnce();
+        expect(fetchAllTimelogs).toHaveBeenCalledTimes(2); // Once per group, never twice for context.
         expect(result.props.lineData.map((row: { Alice: number }) => row.Alice)).toEqual([2, 1, 3]);
         expect(result.props.leaderboard[0].hours).toBe(1);
         expect(result.props.projectMetrics.averageVelocity).toBe(1);
@@ -79,7 +104,7 @@ describe('dashboard data orchestration', () => {
         vi.mocked(fetchAllTimelogs).mockResolvedValue([
             makeTimelog({ user: { name: 'Old name', username: 'alice' } }),
             makeTimelog({ user: { name: 'Alice', username: 'alice2' } }),
-        ]);
+        ].map((log, i) => ({ ...log, id: `log-${i}` })));
         const result = await dashboard();
         expect(result.props.leaderboard.map((entry: { name: string }) => entry.name)).toEqual(['Alice (alice)', 'Alice (alice2)']);
     });

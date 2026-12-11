@@ -1,7 +1,7 @@
 import { UiText } from './LanguageProvider';
 import React from 'react';
 import { fetchAllGroupPaths } from '@/lib/gitlab';
-import { fetchDashboardData } from '@/lib/dashboardFetch';
+import { fetchDashboardStages, StatisticsData } from '@/lib/dashboardFetch';
 import { processChartData } from '@/lib/processData';
 import { resolveDateFilter, DashboardSearchParams } from '@/lib/dashboardFilters';
 import DashboardShell from '@/components/DashboardShell';
@@ -19,9 +19,20 @@ export default async function Dashboard({ searchParams }: PageProps) {
     } catch (error) {
         return <main className="p-8"><p role="alert"><UiText text={(error as Error).message} /></p><Link href="/" className="underline"><UiText text={"Filter zurücksetzen"} /></Link></main>;
     }
-    const groupPaths = !sp.group || sp.group === 'all' ? await fetchAllGroupPaths() : [sp.group];
+    const groupPaths = !sp.group || sp.group === 'all' ? fetchAllGroupPaths() : Promise.resolve([sp.group]);
+    const stages = groupPaths.then(paths => fetchDashboardStages(paths, filter.fetchStart, filter.fetchEnd));
+    // React/Next stream these promises into local boundaries; the shell does not wait.
+    const epicData = stages.then(data => data.epicData);
+    const chartData = stages.then(data => data.statistics).then(data => buildDashboardCharts(data, filter));
+    const requestKey = JSON.stringify([sp.group || 'all', filter.mode, filter.hasDateFilter,
+        filter.startDate.toISOString(), filter.endExclusive.toISOString()]);
+    return <DashboardShell epicData={epicData} chartData={chartData} requestKey={requestKey} />;
+}
 
-    const { issues, epics, memberArrays, timelogs } = await fetchDashboardData(groupPaths, filter.fetchStart, filter.fetchEnd);
+export function buildDashboardCharts(
+    { issues, memberArrays, timelogs }: StatisticsData,
+    filter: ReturnType<typeof resolveDateFilter>,
+) {
     const members = Array.from(new Map(memberArrays.flat().map(m => [m.username, m])).values());
     // Preserve readable names, but distinguish different accounts sharing a display name.
     const memberNames = new Map(members.map(m => [m.username,
@@ -48,7 +59,5 @@ export default async function Dashboard({ searchParams }: PageProps) {
         ? issues.filter(issue => issueSeconds.has(issue.webUrl)).map(issue => ({ ...issue, totalTimeSpent: issueSeconds.get(issue.webUrl)! }))
         : issues;
 
-    const chartData = processChartData(filteredIssues, filteredTimelogs, contextTimelogs, filter.isSingleWeek ? filter.startDate : undefined, filter.weekStartsOn, knownMembers);
-
-    return <DashboardShell {...chartData} ganttIssues={issues} epics={epics} />;
+    return processChartData(filteredIssues, filteredTimelogs, contextTimelogs, filter.isSingleWeek ? filter.startDate : undefined, filter.weekStartsOn, knownMembers);
 }

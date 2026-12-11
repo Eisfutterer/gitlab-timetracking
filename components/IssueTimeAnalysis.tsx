@@ -119,8 +119,8 @@ const IssueTimeAnalysis: React.FC<IssueTimeAnalysisProps> = ({ issues }) => {
                             {...ct.tooltip}
                         />
                         <Legend wrapperStyle={{ color: ct.axis, fontSize: 12 }} />
-                        <Bar dataKey="estimated" fill="#8884d8" name={t(CHART_LABELS.ESTIMATED_TIME)} radius={[3, 3, 0, 0]} />
-                        <Bar dataKey="actual" fill="#82ca9d" name={t(CHART_LABELS.ACTUAL_TIME)} radius={[3, 3, 0, 0]} />
+                        <Bar isAnimationActive={false} dataKey="estimated" fill="#8884d8" name={t(CHART_LABELS.ESTIMATED_TIME)} radius={[3, 3, 0, 0]} />
+                        <Bar isAnimationActive={false} dataKey="actual" fill="#82ca9d" name={t(CHART_LABELS.ACTUAL_TIME)} radius={[3, 3, 0, 0]} />
                     </BarChart>
                 </ResponsiveContainer>
             </div>
@@ -138,7 +138,7 @@ const IssueTimeAnalysis: React.FC<IssueTimeAnalysisProps> = ({ issues }) => {
                             cursor={ct.cursor}
                             {...ct.tooltip}
                         />
-                        <Bar dataKey="averageDeviation" fill="#ffc658" name={t("Ø Abweichung (%)")} radius={[3, 3, 0, 0]} />
+                        <Bar isAnimationActive={false} dataKey="averageDeviation" fill="#ffc658" name={t("Ø Abweichung (%)")} radius={[3, 3, 0, 0]} />
                     </BarChart>
                 </ResponsiveContainer>
             </div>

@@ -86,6 +86,8 @@ const EN: Record<string, string> = {
     'Daten werden geladen...': 'Loading data...', 'Fehler beim Laden der Daten': 'Error loading data',
     'Aktualisierung fehlgeschlagen. Bitte erneut versuchen oder anmelden.': 'Refresh failed. Please try again or sign in.',
     'Aktualisierung fehlgeschlagen.': 'Refresh failed.',
+    'Daten konnten nicht geladen werden. Bitte aktualisieren.': 'Could not load data. Please refresh.',
+    'Reportdaten nicht verfügbar.': 'Report data unavailable.',
     'wird geladen': 'is loading', '← aktuell': '← current', 'Team Ø': 'Team average',
     'Ungültiges Datum. Bitte einen gültigen Zeitraum auswählen.': 'Invalid date. Please select a valid date range.',
     'Ungültiger Datumsmodus. Bitte KW, VLW oder Zeitraum auswählen.': 'Invalid date mode. Please select CW, LW or a custom range.',

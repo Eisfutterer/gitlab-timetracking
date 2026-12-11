@@ -181,7 +181,7 @@ export default function PersonDetailModal({ person, onClose, sprintData }: Props
                                     itemStyle={chartTheme.tooltip.itemStyle}
                                     cursor={false}
                                 />
-                                <Area
+                                <Area isAnimationActive={false}
                                     type="monotone"
                                     dataKey="kumuliert"
                                     stroke="#8884d8"

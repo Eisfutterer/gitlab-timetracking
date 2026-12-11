@@ -16,6 +16,15 @@ beforeEach(() => {
 });
 
 describe('lazy dashboard sections', () => {
+    it('waits for a stable streamed layout, but sidebar requests still render immediately', () => {
+        const view = render(<LazySection title="Activity" observe={false}><p>Activity chart</p></LazySection>);
+        expect(observe).not.toHaveBeenCalled();
+        expect(screen.queryByText('Activity chart')).toBeNull();
+        view.rerender(<LazySection title="Activity" observe><p>Activity chart</p></LazySection>);
+        expect(observe).toHaveBeenCalledOnce();
+        view.rerender(<LazySection title="Activity" observe={false} forceRender><p>Activity chart</p></LazySection>);
+        expect(screen.getByText('Activity chart')).toBeVisible();
+    });
     it('contains a pending chart module without hiding the dashboard or collapsing its section', async () => {
         let resolve!: (module: { default: React.ComponentType }) => void;
         const Chart = React.lazy(() => new Promise<{ default: React.ComponentType }>(done => { resolve = done; }));
