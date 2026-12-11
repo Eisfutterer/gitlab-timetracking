@@ -1,14 +1,10 @@
 'use client';
+import { UiText } from '@/components/LanguageProvider';
 
 import { useState, useRef, useEffect, FormEvent } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 
 function LoginForm() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const from = params.get('from') ?? '/';
-
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -47,7 +43,8 @@ function LoginForm() {
       });
 
       if (res.ok) {
-        window.location.href = from.startsWith('/') ? from : '/';
+        const data = await res.json();
+        window.location.href = data.redirectTo;
         return;
       }
 
@@ -75,17 +72,13 @@ function LoginForm() {
         <div className="rounded-2xl border border-border bg-card p-8 shadow-lg">
           <div className="mb-6 text-center">
             <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Anmelden um fortzufahren
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground"><UiText text={"Anmelden um fortzufahren"} /></p>
           </div>
 
           <form onSubmit={handleSubmit} noValidate>
             <div className="space-y-4">
               <div>
-                <label htmlFor="username" className="block text-sm font-medium mb-1.5">
-                  Benutzername
-                </label>
+                <label htmlFor="username" className="block text-sm font-medium mb-1.5"><UiText text={"Benutzername"} /></label>
                 <input
                   ref={usernameRef}
                   id="username"
@@ -102,9 +95,7 @@ function LoginForm() {
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm font-medium mb-1.5">
-                  Passwort
-                </label>
+                <label htmlFor="password" className="block text-sm font-medium mb-1.5"><UiText text={"Passwort"} /></label>
                 <input
                   id="password"
                   type="password"
@@ -124,7 +115,7 @@ function LoginForm() {
                   role="alert"
                   className="text-sm text-destructive"
                 >
-                  {error}
+                  <UiText text={error} />
                   {retryAfter > 0 && ` (${retryAfter}s)`}
                 </p>
               )}

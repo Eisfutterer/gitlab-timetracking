@@ -1,4 +1,5 @@
 "use client"
+import { UiText } from './LanguageProvider';
 
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Issue } from '../types/dashboard';
@@ -316,9 +317,7 @@ export default function MilestoneGanttView({ issues }: { issues: Issue[] }) {
                     datedMilestones={datedMilestones}
                     totalMilestones={totalMilestones}
                 />
-                <p className="text-sm text-muted-foreground mt-2">
-                    Keine terminierten Meilensteine gefunden.
-                    {totalMilestones > datedMilestones && ' Aktiviere „Nicht terminierte Elemente anzeigen", um sie zu sehen.'}
+                <p className="text-sm text-muted-foreground mt-2"><UiText text={"Keine terminierten Meilensteine gefunden."} />{totalMilestones > datedMilestones && ' Aktiviere „Nicht terminierte Elemente anzeigen", um sie zu sehen.'}
                 </p>
             </div>
         );
@@ -337,13 +336,11 @@ export default function MilestoneGanttView({ issues }: { issues: Issue[] }) {
                 {/* left: label column */}
                 <div className="flex-shrink-0 border-r border-border bg-card" style={{ width: LABEL_W }}>
                     <div style={{ height: HEADER_H }} className="border-b border-border flex items-end px-3 pb-1">
-                        <span className="text-xs font-medium text-muted-foreground">Meilenstein / Issue</span>
+                        <span className="text-xs font-medium text-muted-foreground"><UiText text={"Meilenstein / Issue"} /></span>
                     </div>
                     {stripH > 0 && (
                         <div style={{ height: stripH }} className="border-b border-border flex items-center px-3">
-                            <span className="text-[10px] font-medium uppercase tracking-wide" style={{ color: MILESTONE_COLOR }}>
-                                Meilenstein-Übersicht
-                            </span>
+                            <span className="text-[10px] font-medium uppercase tracking-wide" style={{ color: MILESTONE_COLOR }}><UiText text={"Meilenstein-Übersicht"} /></span>
                         </div>
                     )}
                     {rows.map((row, i) => {
@@ -378,7 +375,7 @@ export default function MilestoneGanttView({ issues }: { issues: Issue[] }) {
                                                 title={row.title}
                                             >
                                                 {row.title}
-                                                {!row.dated && <span className="ml-1 font-normal text-muted-foreground">(ohne Termin)</span>}
+                                                {!row.dated && <span className="ml-1 font-normal text-muted-foreground"><UiText text={"(ohne Termin)"} /></span>}
                                             </a>
                                         ) : (
                                             <span
@@ -387,7 +384,7 @@ export default function MilestoneGanttView({ issues }: { issues: Issue[] }) {
                                                 title={row.title}
                                             >
                                                 {row.title}
-                                                {!row.dated && <span className="ml-1 font-normal text-muted-foreground">(ohne Termin)</span>}
+                                                {!row.dated && <span className="ml-1 font-normal text-muted-foreground"><UiText text={"(ohne Termin)"} /></span>}
                                             </span>
                                         )}
                                         {row.issueCount != null && (
@@ -441,7 +438,7 @@ export default function MilestoneGanttView({ issues }: { issues: Issue[] }) {
                             <text key={`wl-${i}`} x={w.x + w.w / 2} y={14} textAnchor="middle"
                                 fontSize={10} fontWeight={600} fill="currentColor"
                                 className="text-muted-foreground" style={{ userSelect: 'none' }}>
-                                {w.label}
+                                <UiText text={w.label} />
                             </text>
                         ))}
                         {/* day ticks */}
@@ -518,9 +515,7 @@ export default function MilestoneGanttView({ issues }: { issues: Issue[] }) {
                                 <line x1={todayX + DAY_W / 2} y1={HEADER_H} x2={todayX + DAY_W / 2} y2={svgH}
                                     stroke="#ef4444" strokeWidth={1.5} strokeDasharray="4 3" opacity={0.7} />
                                 <text x={todayX + DAY_W / 2} y={HEADER_H - 4} textAnchor="middle"
-                                    fontSize={9} fill="#ef4444" fontWeight={600} style={{ userSelect: 'none' }}>
-                                    Heute
-                                </text>
+                                    fontSize={9} fill="#ef4444" fontWeight={600} style={{ userSelect: 'none' }}><UiText text={"Heute"} /></text>
                             </g>
                         )}
 
@@ -579,7 +574,7 @@ export default function MilestoneGanttView({ issues }: { issues: Issue[] }) {
                     style={{ left: tooltip.x + 16, top: tooltip.y - 10 }}>
                     <p className="font-semibold text-foreground mb-1 leading-snug">{tooltip.row.title}</p>
                     {tooltip.row.isMilestone
-                        ? <p style={{ color: MILESTONE_COLOR }}>Meilenstein</p>
+                        ? <p style={{ color: MILESTONE_COLOR }}><UiText text={"Meilenstein"} /></p>
                         : <p className="text-muted-foreground">Issue #{tooltip.row.iid} · {tooltip.row.milestoneTitle}</p>}
                     {tooltip.row.start && tooltip.row.end && (
                         <p className="text-muted-foreground mt-0.5">
@@ -614,12 +609,9 @@ function Toolbar({
                     checked={showUndated}
                     onChange={e => setShowUndated(e.target.checked)}
                     className="rounded border-border"
-                />
-                Nicht terminierte Elemente anzeigen
-            </label>
+                /><UiText text={"Nicht terminierte Elemente anzeigen"} /></label>
             <span className="ml-auto">
-                {datedMilestones} / {totalMilestones} Meilensteine mit Termin
-            </span>
+                {datedMilestones} / {totalMilestones}<UiText text={" Meilensteine mit Termin"} /></span>
         </div>
     );
 }

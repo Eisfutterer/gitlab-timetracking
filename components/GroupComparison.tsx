@@ -1,4 +1,5 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import { useState, useEffect } from 'react';
 import { GroupSummary } from '@/app/api/groups/route';
@@ -6,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import CollapsibleCard from './CollapsibleCard';
 
 export default function GroupComparison() {
+    const { t } = useLanguage();
     const [groups, setGroups] = useState<GroupSummary[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -30,16 +32,17 @@ export default function GroupComparison() {
 
     useEffect(() => {
         fetchGroups();
+        window.addEventListener('dashboard:refresh', fetchGroups);
+        return () => window.removeEventListener('dashboard:refresh', fetchGroups);
     }, []);
 
     const maxHours = groups[0]?.totalHours ?? 1;
 
     return (
-        <CollapsibleCard title="Gruppen-Vergleich">
+        <CollapsibleCard title={t("Gruppen-Vergleich")}>
 
             {error && (
-                <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-                    Fehler: {error}
+                <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive"><UiText text={"Fehler: "} />{error}
                 </div>
             )}
 
@@ -81,14 +84,14 @@ export default function GroupComparison() {
                                             {g.totalHours.toFixed(1)} h
                                         </p>
                                         {g.memberCount > 0 && (
-                                            <p className="text-xs text-muted-foreground">{g.memberCount} Mitglieder</p>
+                                            <p className="text-xs text-muted-foreground">{g.memberCount}<UiText text={" Mitglieder"} /></p>
                                         )}
                                     </div>
                                 </div>
                             );
                         })}
                         {groups.length === 0 && loaded && (
-                            <p className="px-4 py-6 text-center text-sm text-gray-400">Keine Gruppen gefunden</p>
+                            <p className="px-4 py-6 text-center text-sm text-gray-400"><UiText text={"Keine Gruppen gefunden"} /></p>
                         )}
                     </div>
                 )}

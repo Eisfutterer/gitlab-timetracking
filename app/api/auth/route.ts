@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE } from '@/lib/auth-edge';
-import { checkRateLimit, resetRateLimit, getUserHashes } from '@/lib/auth';
+import { checkRateLimit, resetRateLimit, getUserHashes, isSessionCookieSecure, getLoginRedirect } from '@/lib/auth';
 
 function getClientIp(req: NextRequest): string {
   return (
@@ -63,10 +63,10 @@ export async function POST(req: NextRequest) {
   resetRateLimit(ip);
   const token = await createSessionToken(username);
 
-  const res = NextResponse.json({ ok: true });
+  const res = NextResponse.json({ ok: true, redirectTo: getLoginRedirect(username) });
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: false, // Cloudflare Tunnel handles HTTPS termination
+    secure: isSessionCookieSecure(),
     sameSite: 'lax', // 'strict' blocks cross-origin redirects via Cloudflare
     maxAge: SESSION_MAX_AGE,
     path: '/',
@@ -75,11 +75,11 @@ export async function POST(req: NextRequest) {
 }
 
 // Logout
-export async function DELETE(_req: NextRequest) {
+export async function DELETE() {
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE, '', {
     httpOnly: true,
-    secure: false,
+    secure: isSessionCookieSecure(),
     sameSite: 'lax',
     maxAge: 0,
     path: '/',

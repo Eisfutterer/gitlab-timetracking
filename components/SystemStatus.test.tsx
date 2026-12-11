@@ -56,13 +56,21 @@ describe('SystemStatus (modal)', () => {
         expect(screen.getByText('g4-mergeconflict')).toBeInTheDocument();
     });
 
-    it('requests the status for all groups when no group is selected', async () => {
+    it('requests the all-groups status when no group is selected', async () => {
         currentGroup = '';
         const fn = mockFetchResolving(onlineStatus({ scope: { label: 'Alle Gruppen', allGroups: true } }));
         render(<SystemStatus onClose={() => {}} />);
         await screen.findByText('Betriebsbereit');
         expect(fn).toHaveBeenCalledWith('/api/status', expect.anything());
         expect(screen.getByText('Alle Gruppen')).toBeInTheDocument();
+    });
+
+    it('passes the explicit all-groups selection through to the API', async () => {
+        currentGroup = 'all';
+        const fn = mockFetchResolving(onlineStatus({ scope: { label: 'Alle Gruppen', allGroups: true } }));
+        render(<SystemStatus onClose={() => {}} />);
+        await screen.findByText('Betriebsbereit');
+        expect(fn).toHaveBeenCalledWith('/api/status?group=all', expect.anything());
     });
 
     it('passes the selected group through to the API', async () => {

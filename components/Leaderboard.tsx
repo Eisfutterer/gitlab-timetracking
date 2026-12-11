@@ -1,4 +1,5 @@
 'use client';
+import { UiText } from './LanguageProvider';
 
 import { useState } from 'react';
 import { LeaderboardEntry } from '@/lib/processData';
@@ -33,9 +34,7 @@ export default function Leaderboard({ leaderboard, personDetails, projectMetrics
             <CollapsibleCard title="Leaderboard">
                 <div className="divide-y divide-border -mx-6 -mb-6">
                     {leaderboard.length === 0 ? (
-                        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-                            Noch keine Zeitbuchungen
-                        </p>
+                        <p className="px-4 py-8 text-center text-sm text-muted-foreground"><UiText text={"Noch keine Zeitbuchungen"} /></p>
                     ) : (
                         leaderboard.map((entry, i) => (
                             <button

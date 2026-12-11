@@ -50,6 +50,11 @@ describe('buildWeekOptions', () => {
         expect(opts[0].label).toBe('KW 38 / 2026');
         expect(opts[0].value).toBe('2026-38');
     });
+    it('labels calendar-year boundaries using the ISO week-year', () => {
+        const opts = buildWeekOptions(new Date('2024-12-30'), new Date('2025-01-05'));
+        expect(opts[0].label).toBe('KW 01 / 2025');
+        expect(opts[0].value).toBe('2025-01');
+    });
 });
 
 describe('buildVlwOptions', () => {

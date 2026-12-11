@@ -1,4 +1,5 @@
 "use client"
+import { UiText } from './LanguageProvider';
 
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Epic, EpicIssue } from '../types/dashboard';
@@ -229,7 +230,7 @@ export default function GanttView({ epics }: { epics: Epic[] }) {
     }, [minDate, totalDays, today]);
 
     if (epics.length === 0) {
-        return <p className="text-sm text-muted-foreground">Keine Epics gefunden.</p>;
+        return <p className="text-sm text-muted-foreground"><UiText text={"Keine Epics gefunden."} /></p>;
     }
 
     return (
@@ -242,12 +243,9 @@ export default function GanttView({ epics }: { epics: Epic[] }) {
                         checked={showOnlyExplicit}
                         onChange={e => setShowOnlyExplicit(e.target.checked)}
                         className="rounded border-border"
-                    />
-                    Nur Issues mit expliziten Daten
-                </label>
+                    /><UiText text={"Nur Issues mit expliziten Daten"} /></label>
                 <span className="ml-auto">
-                    {rows.filter(r => !r.isEpic && r.hasExplicitDates).length} / {allRows.filter(r => !r.isEpic).length} Issues mit Datum
-                </span>
+                    {rows.filter(r => !r.isEpic && r.hasExplicitDates).length} / {allRows.filter(r => !r.isEpic).length}<UiText text={" Issues mit Datum"} /></span>
             </div>
 
             <div className="flex w-full overflow-hidden rounded-lg border border-border">
@@ -309,7 +307,7 @@ export default function GanttView({ epics }: { epics: Epic[] }) {
                                 className="text-muted-foreground"
                                 style={{ userSelect: 'none' }}
                             >
-                                {w.label}
+                                <UiText text={w.label} />
                             </text>
                         ))}
 
@@ -380,9 +378,7 @@ export default function GanttView({ epics }: { epics: Epic[] }) {
                                     x={todayX + DAY_W / 2} y={HEADER_H - 4}
                                     textAnchor="middle" fontSize={9} fill="#ef4444"
                                     fontWeight={600} style={{ userSelect: 'none' }}
-                                >
-                                    Heute
-                                </text>
+                                ><UiText text={"Heute"} /></text>
                             </g>
                         )}
 
@@ -472,7 +468,7 @@ export default function GanttView({ epics }: { epics: Epic[] }) {
                         {fmtDateLong(tooltip.row.start)} → {fmtDateLong(tooltip.row.end)}
                     </p>
                     {!tooltip.row.hasExplicitDates && !tooltip.row.isEpic && (
-                        <p className="text-amber-400 mt-0.5 italic">Kein explizites Datum — aus createdAt/closedAt abgeleitet</p>
+                        <p className="text-amber-400 mt-0.5 italic"><UiText text={"Kein explizites Datum — aus createdAt/closedAt abgeleitet"} /></p>
                     )}
                     {tooltip.row.assignees.length > 0 && (
                         <p className="text-muted-foreground mt-0.5">👤 {tooltip.row.assignees.join(', ')}</p>

@@ -6,36 +6,42 @@ import { COLORS, TIME_CONFIG } from '../config/dashboardConfig';
 import { ChartData } from '../lib/processData';
 import { Issue, Epic } from '../types/dashboard';
 import {
-    BarChart2, Moon, Sun, RefreshCw, FileDown, Presentation,
+    BarChart2, Moon, Sun, RefreshCw, Presentation,
     ChevronLeft, ChevronRight, Wrench,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAutoRefresh } from '@/lib/hooks';
+import dynamic from 'next/dynamic';
+import LazySection from './LazySection';
+import LanguageButton from './LanguageButton';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import ProjectOverview from './ProjectOverview';
-import TimeSeriesCharts from './TimeSeriesCharts';
-import ProductivityAnalysis from './ProductivityAnalysis';
-import TeamCollaboration from './TeamCollaboration';
-import IssueAnalysis from './IssueAnalysis';
-import IssueTimeAnalysis from './IssueTimeAnalysis';
 import DetailedActivity from './DetailedActivity';
 import EpicGraph from './EpicGraph';
-import Leaderboard from './Leaderboard';
-import GroupComparison from './GroupComparison';
 import SystemStatus from './SystemStatus';
 import PresentationControls from './PresentationControls';
 import DateFilterBar from './DateFilterBar';
 
 import UserCategoryMatrix from './UserCategoryMatrix';
-import CFDChart from './CFDChart';
 import ReportButton from './ReportButton';
 import RiskyIssues from './RiskyIssues';
 import FocusCard from './FocusCard';
-import RadarCategoryChart from './RadarCategoryChart';
 import DashboardSkeleton from './DashboardSkeleton';
+
+const TimeSeriesCharts = dynamic(() => import('./TimeSeriesCharts'));
+const ProductivityAnalysis = dynamic(() => import('./ProductivityAnalysis'));
+const TeamCollaboration = dynamic(() => import('./TeamCollaboration'));
+const IssueAnalysis = dynamic(() => import('./IssueAnalysis'));
+const IssueTimeAnalysis = dynamic(() => import('./IssueTimeAnalysis'));
+const Leaderboard = dynamic(() => import('./Leaderboard'));
+const GroupComparison = dynamic(() => import('./GroupComparison'));
+const RadarCategoryChart = dynamic(() => import('./RadarCategoryChart'));
+const CFDChart = dynamic(() => import('./CFDChart'));
 
 interface DashboardShellProps extends ChartData {
     issues: Issue[];
+    ganttIssues: Issue[];
     epics: Epic[];
 }
 
@@ -64,8 +70,9 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
         productivityPatterns, leaderboard,
         labelsTimeline, labelsTimelineKeys,
         userCategoryMatrix, userCategoryKeys,
-        cfdData, issues, epics, personDetails,
+        cfdData, issues, ganttIssues, epics, personDetails,
 }) => {
+    const { t } = useLanguage();
     const { resolvedTheme, setTheme } = useTheme();
     const [activeSection, setActiveSection] = useState<string>('epics');
     const navItemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -73,7 +80,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
     const [presentationMode, setPresentationMode] = useState(false);
     const [presentationIndex, setPresentationIndex] = useState(0);
     const [statusOpen, setStatusOpen] = useState(false);
-    const { manualRefresh, isRefreshing } = useAutoRefresh(false);
+    const { manualRefresh, isRefreshing, refreshError } = useAutoRefresh(false);
 
     // Scrollspy — update activeSection as sections enter the viewport
     useEffect(() => {
@@ -124,12 +131,10 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
         return () => window.removeEventListener('keydown', handler);
     }, [presentationMode, exitPresentation]);
 
-    // mounted: show skeleton on first client render for at least 400ms,
-    // regardless of server cache speed. Must be last hook — no early returns above.
+    // Wait for client theme/hydration, without an artificial minimum loading delay.
     const [mounted, setMounted] = useState(false);
     useEffect(() => {
-        const t = setTimeout(() => setMounted(true), 400);
-        return () => clearTimeout(t);
+        setMounted(true);
     }, []);
 
     // ── All hooks above this line ─────────────────────────────────────────────
@@ -142,7 +147,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
     };
 
     const sectionContent: Record<string, React.ReactNode> = {
-        epics: <EpicGraph epics={epics} issues={issues} />,
+        epics: <EpicGraph epics={epics} issues={ganttIssues} />,
         overview: <ProjectOverview projectMetrics={projectMetrics} issues={issues} />,
         activity: <DetailedActivity heatmapData={heatmapData} HEATMAP_COLORS={[...COLORS.HEATMAP]} formatTime={formatTime} />,
         timeseries: <TimeSeriesCharts projectMetrics={projectMetrics} lineData={lineData} barData={barData} TEAM_COLORS={[...COLORS.TEAM]} COLORS={[...COLORS.PRIMARY]} />,
@@ -174,8 +179,10 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
         return (
             <div className="relative flex min-h-screen flex-col bg-background">
                 <div className="flex-1 overflow-auto px-8 py-10">
-                    <h1 className="mb-6 text-2xl font-bold text-foreground">{SECTIONS[presentationIndex]?.label}</h1>
-                    {currentId && sectionContent[currentId]}
+                    <h1 className="mb-6 text-2xl font-bold text-foreground">{t(SECTIONS[presentationIndex]?.label ?? '')}</h1>
+                    <Suspense fallback={<div role="status" className="min-h-56"><UiText text={"Abschnitt wird geladen…"} /></div>}>
+                        {currentId && sectionContent[currentId]}
+                    </Suspense>
                 </div>
                 <PresentationControls
                     sections={SECTIONS}
@@ -208,7 +215,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
                         <button
                             onClick={() => setCollapsed(true)}
                             className="shrink-0 rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-                            aria-label="Sidebar einklappen"
+                            aria-label={t("Sidebar einklappen")}
                         >
                             <ChevronLeft className="h-4 w-4" />
                         </button>
@@ -222,7 +229,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
                             key={s.id}
                             ref={el => { navItemRefs.current[s.id] = el; }}
                             onClick={() => handleSectionChange(s.id)}
-                            title={collapsed ? s.label : undefined}
+                            title={collapsed ? t(s.label) : undefined}
                             className={cn(
                                 'w-full flex items-center gap-2.5 px-3 py-2 text-sm transition-colors',
                                 collapsed ? 'justify-center' : 'justify-start',
@@ -235,7 +242,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
                                 'h-1.5 w-1.5 rounded-full shrink-0',
                                 activeSection === s.id ? 'bg-foreground' : 'bg-muted-foreground/40'
                             )} />
-                            {!collapsed && <span className="truncate">{s.label}</span>}
+                            {!collapsed && <span className="truncate">{t(s.label)}</span>}
                         </button>
                     ))}
                 </nav>
@@ -250,7 +257,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
                         <button
                             onClick={() => setCollapsed(false)}
                             className="rounded-md p-2 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-                            aria-label="Sidebar ausklappen"
+                            aria-label={t("Sidebar ausklappen")}
                         >
                             <ChevronRight className="h-4 w-4" />
                         </button>
@@ -259,7 +266,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
                     {/* Date filter — only when expanded */}
                     {!collapsed && (
                         <div className="px-1 py-1">
-                            <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5 px-1">Zeitraum</p>
+                            <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5 px-1"><UiText text={"Zeitraum"} /></p>
                             <Suspense fallback={null}>
                                 <DateFilterBar />
                             </Suspense>
@@ -267,25 +274,25 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
                     )}
 
                     {/* Action row */}
-                    <div className={cn('flex gap-1', collapsed ? 'flex-col items-center' : 'flex-row items-center px-1')}>
+                    <div className={cn('flex gap-0.5', collapsed ? 'flex-col items-center' : 'flex-row items-center px-1')}>
                         <button
                             onClick={manualRefresh}
                             disabled={isRefreshing}
-                            title="Jetzt aktualisieren"
+                            title={t("Jetzt aktualisieren")}
                             className="rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors disabled:opacity-50"
                         >
                             <RefreshCw className={cn('h-4 w-4', isRefreshing && 'animate-spin')} />
                         </button>
 
                         <Suspense fallback={null}>
-                            <span title="Report herunterladen">
+                            <span title={t("Report herunterladen")}>
                                 <ReportButton data={chartData} />
                             </span>
                         </Suspense>
 
                         <button
                             onClick={enterPresentation}
-                            title="Präsentation"
+                            title={t("Präsentation")}
                             className="rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
                         >
                             <Presentation className="h-4 w-4" />
@@ -293,7 +300,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
 
                         <button
                             onClick={() => setStatusOpen(true)}
-                            title="System-Status"
+                            title={t("System-Status")}
                             className="rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
                         >
                             <Wrench className="h-4 w-4" />
@@ -301,11 +308,12 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
 
                         <button
                             onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-                            title="Dark mode umschalten"
+                            title={t("Dark mode umschalten")}
                             className="rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
                         >
                             {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                         </button>
+                        <LanguageButton />
                     </div>
                 </div>
             </aside>
@@ -318,7 +326,9 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
                 <div className="mx-auto max-w-screen-xl px-6 py-8 space-y-6">
                     {SECTIONS.map(s => (
                         <section key={s.id} id={`section-${s.id}`}>
-                            {sectionContent[s.id]}
+                            <LazySection title={s.label} eager={s.id === 'epics' || s.id === 'overview'} forceRender={activeSection === s.id}>
+                                {sectionContent[s.id]}
+                            </LazySection>
                         </section>
                     ))}
                 </div>
@@ -331,6 +341,7 @@ const DashboardShell: React.FC<DashboardShellProps> = ({
             </main>
 
             {statusOpen && <SystemStatus onClose={() => setStatusOpen(false)} />}
+            {refreshError && <div role="alert" className="fixed bottom-4 right-4 z-50 rounded-md bg-destructive p-4 text-destructive-foreground">{t(refreshError)}</div>}
         </div>
     );
 };

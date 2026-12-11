@@ -1,4 +1,5 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -14,6 +15,7 @@ function fmtTime(iso: string): string {
 }
 
 export default function SystemStatus({ onClose }: { onClose: () => void }) {
+    const { t } = useLanguage();
     const searchParams = useSearchParams();
     const group = searchParams.get('group') ?? '';
     const [status, setStatus] = useState<Status | null>(null);
@@ -57,7 +59,7 @@ export default function SystemStatus({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             role="dialog"
             aria-modal="true"
-            aria-label="System-Status"
+            aria-label={t("System-Status")}
         >
             <div
                 className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl"
@@ -66,23 +68,21 @@ export default function SystemStatus({ onClose }: { onClose: () => void }) {
                 {/* header */}
                 <div className="flex items-center gap-3 border-b border-border px-5 py-4">
                     <Server className="h-5 w-5 text-muted-foreground" />
-                    <h2 className="text-lg font-semibold tracking-tight text-foreground">System-Status</h2>
+                    <h2 className="text-lg font-semibold tracking-tight text-foreground"><UiText text={"System-Status"} /></h2>
                     <button
                         type="button"
                         onClick={fetchStatus}
                         disabled={loading}
                         className="ml-auto flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-                        title="Jetzt aktualisieren"
+                        title={t("Jetzt aktualisieren")}
                     >
-                        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                        Aktualisieren
-                    </button>
+                        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /><UiText text={"Aktualisieren"} /></button>
                     <button
                         type="button"
                         onClick={onClose}
                         className="rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-                        aria-label="Schließen"
-                        title="Schließen"
+                        aria-label={t("Schließen")}
+                        title={t("Schließen")}
                     >
                         <X className="h-5 w-5" />
                     </button>
@@ -91,8 +91,7 @@ export default function SystemStatus({ onClose }: { onClose: () => void }) {
                 {/* body */}
                 <div className="p-5">
                     {error && (
-                        <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive mb-4">
-                            Status konnte nicht geladen werden: {error}
+                        <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive mb-4"><UiText text={"Status konnte nicht geladen werden: "} />{error}
                         </div>
                     )}
 
@@ -113,18 +112,16 @@ export default function SystemStatus({ onClose }: { onClose: () => void }) {
                             >
                                 {online ? <Wifi className="h-5 w-5" /> : <WifiOff className="h-5 w-5" />}
                                 <span className="font-semibold">
-                                    {online ? 'Betriebsbereit' : status.gitlab.reachable ? 'Eingeschränkt' : 'Offline'}
+                                    {t(online ? 'Betriebsbereit' : status.gitlab.reachable ? 'Eingeschränkt' : 'Offline')}
                                 </span>
                                 <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-                                    <Clock className="h-3.5 w-3.5" />
-                                    Geprüft {fmtTime(status.app.checkedAt)}
+                                    <Clock className="h-3.5 w-3.5" /><UiText text={"Geprüft "} />{fmtTime(status.app.checkedAt)}
                                 </span>
                             </div>
 
                             {/* scope: which group the counts below refer to */}
                             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                <Users className="h-3.5 w-3.5" />
-                                Kennzahlen für: <span className="font-medium text-foreground">{status.scope.label}</span>
+                                <Users className="h-3.5 w-3.5" /><UiText text={"Kennzahlen für: "} /><span className="font-medium text-foreground">{status.scope.allGroups ? t('Alle Gruppen') : status.scope.label}</span>
                             </div>
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -170,7 +167,7 @@ export default function SystemStatus({ onClose }: { onClose: () => void }) {
                             </div>
 
                             {status.error && (
-                                <p className="text-xs text-muted-foreground">Details: {status.error}</p>
+                                <p className="text-xs text-muted-foreground"><UiText text={"Details: "} />{status.error}</p>
                             )}
                         </div>
                     ) : null}
@@ -189,18 +186,19 @@ function StatusTile({
     sub?: string;
     ok: boolean;
 }) {
+    const { t } = useLanguage();
     return (
         <div className="rounded-xl bg-background ring-1 ring-foreground/10 px-4 py-3">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 {icon}
-                <span>{label}</span>
+                <span>{t(label)}</span>
                 <span
                     className={`ml-auto h-2 w-2 rounded-full ${ok ? 'bg-emerald-400' : 'bg-destructive'}`}
                     aria-hidden
                 />
             </div>
             <p className="mt-1.5 text-lg font-semibold text-foreground truncate" title={value}>
-                {value}
+                {t(value)}
             </p>
             {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
         </div>

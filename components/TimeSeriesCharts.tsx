@@ -1,9 +1,10 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import React, { useMemo } from 'react';
 import { useTheme } from 'next-themes';
 import {
-    BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend,
+    CartesianGrid, XAxis, YAxis, Tooltip, Legend,
     ResponsiveContainer, Line, LineChart, Area, AreaChart, ReferenceLine
 } from 'recharts';
 import { CHART_CONFIG, CHART_TITLES, TOOLTIP_LABELS, COLORS as CFG_COLORS } from '../config/dashboardConfig';
@@ -52,7 +53,7 @@ function SumTooltip({ active, payload, label, dark, labelPrefix }: any) {
     const displayLabel = labelPrefix ? `${labelPrefix}${label}` : label;
     return (
         <div style={{ backgroundColor: bg, border: `1px solid ${br}`, borderRadius: '0.625rem', padding: '8px 12px', fontSize: '0.8125rem' }}>
-            <p style={{ color: fg, fontWeight: 600, marginBottom: 6 }}>{displayLabel}</p>
+            <p style={{ color: fg, fontWeight: 600, marginBottom: 6 }}><UiText text={String(displayLabel)} /></p>
             {payload.map((p: { name: string; value: number; color: string }) => (
                 <p key={p.name} style={{ color: muted, margin: '2px 0' }}>
                     {p.name} : {(p.value ?? 0).toFixed(2)}h
@@ -72,38 +73,39 @@ const TimeSeriesCharts: React.FC<TimeSeriesChartsProps> = ({
     TEAM_COLORS,
     COLORS
 }) => {
+    const { t } = useLanguage();
     const ct = useChartTheme();
 
     const sortedLineData = useMemo(() => lineData, [lineData]);
 
     // Flatten categoryHours onto each sprint data point so Recharts can access them directly
     const flatSprintData = useMemo(() =>
-        projectMetrics.sprintData.map(sp => ({
+        (projectMetrics.contextSprintData ?? projectMetrics.sprintData).map(sp => ({
             ...sp,
             ...sp.categoryHours,
         })),
-        [projectMetrics.sprintData]
+        [projectMetrics.contextSprintData, projectMetrics.sprintData]
     );
 
-    const categoryKeys = Object.keys(projectMetrics.sprintData[0]?.categoryHours ?? {});
+    const categoryKeys = Object.keys((projectMetrics.contextSprintData ?? projectMetrics.sprintData)[0]?.categoryHours ?? {});
 
     return (
         <div>
-            <CollapsibleCard title="Zeitliche Entwicklung">
+            <CollapsibleCard title={t("Zeitliche Entwicklung")}>
             <div className="grid grid-cols-1 gap-6">
                 {/* Line Chart - Hours per Week per Person */}
                 <div>
-                    <h4 className="text-sm font-medium text-muted-foreground mb-2">{CHART_TITLES.HOURS_PER_WEEK_PER_PERSON}</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2"><UiText text={t(CHART_TITLES.HOURS_PER_WEEK_PER_PERSON)} /></h4>
                     <ResponsiveContainer width="100%" height={CHART_CONFIG.HEIGHTS.MEDIUM}>
                         <LineChart data={sortedLineData}>
                             <XAxis
                                 dataKey="week"
                                 tick={{ fill: ct.axis, fontSize: 12 }}
-                                tickFormatter={(value) => value}
+                                tickFormatter={t}
                             />
                             <YAxis
                                 tick={{ fill: ct.axis, fontSize: 12 }}
-                                label={{ value: TOOLTIP_LABELS.HOURS, angle: -90, position: 'insideLeft', fill: ct.axis }}
+                                label={{ value: t(TOOLTIP_LABELS.HOURS), angle: -90, position: 'insideLeft', fill: ct.axis }}
                             />
                             <Tooltip
                                 content={<SumTooltip dark={ct.dark} />}
@@ -126,7 +128,7 @@ const TimeSeriesCharts: React.FC<TimeSeriesChartsProps> = ({
                                 stroke="#ef4444"
                                 strokeDasharray="3 3"
                                 label={{
-                                    value: 'Team Ø',
+                                    value: t('Team Ø'),
                                     position: 'right',
                                     fill: '#ef4444',
                                     fontSize: 11,
@@ -138,11 +140,11 @@ const TimeSeriesCharts: React.FC<TimeSeriesChartsProps> = ({
 
                 {/* Category Trend */}
                 <div>
-                    <h4 className="text-sm font-medium text-muted-foreground mb-2">{CHART_TITLES.CATEGORY_TREND}</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2"><UiText text={t(CHART_TITLES.CATEGORY_TREND)} /></h4>
                     <ResponsiveContainer width="100%" height={CHART_CONFIG.HEIGHTS.SMALL}>
                         <AreaChart data={flatSprintData}>
                             <CartesianGrid strokeDasharray="3 3" stroke={ct.grid} />
-                            <XAxis dataKey="sprintStart" tick={{ fill: ct.axis, fontSize: 12 }} />
+                            <XAxis dataKey="sprintStart" tickFormatter={t} tick={{ fill: ct.axis, fontSize: 12 }} />
                             <YAxis tick={{ fill: ct.axis, fontSize: 12 }} />
                             <Tooltip
                                 content={<SumTooltip dark={ct.dark} />}
@@ -160,7 +162,7 @@ const TimeSeriesCharts: React.FC<TimeSeriesChartsProps> = ({
                                         stroke={color}
                                         fill={color}
                                         fillOpacity={0.6}
-                                        name={category}
+                                        name={t(category)}
                                     />
                                 );
                             })}

@@ -1,12 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import {
     resolveCategoryLabel,
+    resolveCategoryLabels,
     CATEGORIES,
     CATEGORY_LIST,
     CATEGORY_MAP,
     CATEGORY_ALIASES,
     CATEGORY_PATTERNS,
 } from '@/config/dashboardConfig';
+
+describe('resolveCategoryLabels', () => {
+    it('deduplicates aliases and ignores unrelated labels', () => {
+        expect(resolveCategoryLabels(['Implementierung', 'implementation', 'category::implementation', 'architecture', 'bug']))
+            .toEqual(['Implementierung', 'Architektur & Design']);
+    });
+    it('returns no categories for empty or unknown labels', () => {
+        expect(resolveCategoryLabels([])).toEqual([]);
+        expect(resolveCategoryLabels(['bug'])).toEqual([]);
+    });
+});
 
 describe('resolveCategoryLabel', () => {
     it('matches a canonical label exactly (case-insensitive)', () => {

@@ -1,4 +1,5 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import { useTheme } from 'next-themes';
 import {
@@ -40,12 +41,13 @@ function useChartTheme() {
 const TEAM_COLORS = CFG_COLORS.TEAM;
 
 export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }: Props) {
+    const { t } = useLanguage();
     const ct = useChartTheme();
 
     if (userCategoryMatrix.length === 0) {
         return (
-            <CollapsibleCard title="Kategorie-Verteilung">
-                <p className="text-sm text-muted-foreground">Keine Daten verfügbar</p>
+            <CollapsibleCard title={t("Kategorie-Verteilung")}>
+                <p className="text-sm text-muted-foreground"><UiText text={"Keine Daten verfügbar"} /></p>
             </CollapsibleCard>
         );
     }
@@ -58,7 +60,7 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
     const pieTotal = pieData.reduce((s, d) => s + d.value, 0);
 
     return (
-        <CollapsibleCard title="Kategorie-Verteilung">
+        <CollapsibleCard title={t("Kategorie-Verteilung")}>
             {/* Pie + Legend + Radar side by side */}
             <div className="flex flex-row items-start gap-6">
                 {/* Pie chart with legend */}
@@ -82,7 +84,7 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
                                     ))}
                                 </Pie>
                                 <Tooltip
-                                    formatter={(value: number) => [`${value.toFixed(CHART_CONFIG.DECIMAL_PLACES)}h`, TOOLTIP_LABELS.HOURS]}
+                                    formatter={(value: number) => [`${value.toFixed(CHART_CONFIG.DECIMAL_PLACES)}h`, t(TOOLTIP_LABELS.HOURS)]}
                                     contentStyle={ct.tooltip.contentStyle}
                                     labelStyle={ct.tooltip.labelStyle}
                                     itemStyle={ct.tooltip.itemStyle}
@@ -98,7 +100,7 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
                             return (
                                 <div key={entry.name} className="flex items-center gap-2 min-w-0">
                                     <span className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: color }} />
-                                    <span className="text-sm text-foreground truncate flex-1">{entry.name}</span>
+                                    <span className="text-sm text-foreground truncate flex-1">{t(entry.name)}</span>
                                     <span className="text-sm tabular-nums text-muted-foreground shrink-0">{entry.value.toFixed(1)}h</span>
                                     <span className="text-xs tabular-nums text-muted-foreground/60 shrink-0 w-10 text-right">{pct}%</span>
                                 </div>
@@ -106,7 +108,7 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
                         })}
                         <div className="flex items-center gap-2 min-w-0 border-t border-border pt-2 mt-1">
                             <span className="h-3 w-3 shrink-0" />
-                            <span className="text-sm font-semibold text-foreground flex-1">Σ Gesamt</span>
+                            <span className="text-sm font-semibold text-foreground flex-1"><UiText text={"Σ Gesamt"} /></span>
                             <span className="text-sm font-semibold tabular-nums text-foreground shrink-0">{pieTotal.toFixed(1)}h</span>
                             <span className="text-xs tabular-nums text-muted-foreground/60 shrink-0 w-10 text-right">100%</span>
                         </div>
@@ -120,6 +122,7 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
                             <PolarGrid stroke={ct.grid} />
                             <PolarAngleAxis
                                 dataKey="category"
+                                tickFormatter={t}
                                 tick={{ fill: ct.axis, fontSize: 12 }}
                             />
                             <PolarRadiusAxis
@@ -129,12 +132,12 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
                             />
                             <Tooltip
                                 {...ct.tooltip}
-                                formatter={(v: number) => [`${v.toFixed(1)} h`, 'Ø Team']}
+                                formatter={(v: number) => [`${v.toFixed(1)} h`, t("Ø Team")]}
                                 cursor={false}
                                 wrapperStyle={{ zIndex: 50 }}
                             />
                             <Radar
-                                name="Ø Team"
+                                name={t("Ø Team")}
                                 dataKey="Durchschnitt"
                                 stroke="#8884d8"
                                 fill="#8884d8"
@@ -161,7 +164,7 @@ export default function RadarCategoryChart({ userCategoryMatrix, keys, pieData }
                                 <ResponsiveContainer width="100%" height="100%">
                                     <RadarChart data={personData} cx="50%" cy="50%" outerRadius="65%">
                                         <PolarGrid stroke={ct.grid} />
-                                        <PolarAngleAxis dataKey="category" tick={{ fill: ct.axis, fontSize: 9 }} />
+                                        <PolarAngleAxis dataKey="category" tickFormatter={t} tick={{ fill: ct.axis, fontSize: 9 }} />
                                         <Radar dataKey="value" stroke={color} fill={color} fillOpacity={0.3} />
                                     </RadarChart>
                                 </ResponsiveContainer>

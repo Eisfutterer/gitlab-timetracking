@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const push = vi.fn();
@@ -13,17 +13,58 @@ vi.mock('next/navigation', () => ({
 }));
 
 import DateFilterBar from './DateFilterBar';
+import { GITLAB_CONFIG } from '@/config/dashboardConfig';
 
 beforeEach(() => {
     push.mockClear();
+    Array.from(searchParams.keys()).forEach(key => searchParams.delete(key));
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ json: () => Promise.resolve([]) })) as unknown as typeof fetch);
 });
 
 describe('DateFilterBar render', () => {
-    it('defaults to KW mode showing the calendar-week dropdown', () => {
-        render(<DateFilterBar />);
+    it('defaults to KW mode showing the calendar-week dropdown', async () => {
+        await act(async () => { render(<DateFilterBar />); });
         expect(screen.getByText('Kalenderwoche')).toBeInTheDocument();
         expect(screen.getByRole('option', { name: 'Alle KWs' })).toBeInTheDocument();
+        expect(fetch).toHaveBeenCalledWith('/api/group-list');
+    });
+
+    it('restores the explicit mode on mount and after URL changes', async () => {
+        searchParams.set('mode', 'vlw');
+        searchParams.set('from', '2026-11-03');
+        searchParams.set('to', '2026-11-09');
+        let view: ReturnType<typeof render>;
+        await act(async () => { view = render(<DateFilterBar />); });
+        expect(screen.getByText('Vorlesungswoche (Di – Mo)')).toBeInTheDocument();
+        searchParams.set('mode', 'custom');
+        view!.rerender(<DateFilterBar />);
+        expect(screen.getByLabelText('Startdatum')).toHaveValue('2026-11-03');
+        expect(screen.getByLabelText('Enddatum')).toHaveValue('2026-11-09');
+        fireEvent.change(screen.getByLabelText('Startdatum'), { target: { value: '' } });
+        expect(push.mock.lastCall?.[0]).not.toContain('from=');
+        fireEvent.change(screen.getByLabelText('Enddatum'), { target: { value: '' } });
+        expect(push.mock.lastCall?.[0]).not.toContain('to=');
+    });
+
+    it('defaults to all groups and preserves explicit group selections in the URL', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => [{ name: 'Gruppe 4', fullPath: GITLAB_CONFIG.GROUP_PATH }] })));
+        const user = userEvent.setup();
+        render(<DateFilterBar />);
+        const option = await screen.findByRole('option', { name: 'Gruppe 4' });
+        const select = option.closest('select')!;
+        expect(select).toHaveValue('all');
+        await user.selectOptions(select, GITLAB_CONFIG.GROUP_PATH);
+        expect(push).toHaveBeenLastCalledWith(`/?group=${encodeURIComponent(GITLAB_CONFIG.GROUP_PATH)}`);
+        await user.selectOptions(select, 'all');
+        expect(push).toHaveBeenLastCalledWith('/?');
+    });
+
+    it('shows the user landing group passed in the login redirect URL', async () => {
+        searchParams.set('group', GITLAB_CONFIG.GROUP_PATH);
+        vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => [{ name: 'Gruppe 4', fullPath: GITLAB_CONFIG.GROUP_PATH }] })));
+        render(<DateFilterBar />);
+        const option = await screen.findByRole('option', { name: 'Gruppe 4' });
+        expect(option.closest('select')).toHaveValue(GITLAB_CONFIG.GROUP_PATH);
     });
 
     it('switches to VLW mode when the VLW button is clicked', async () => {

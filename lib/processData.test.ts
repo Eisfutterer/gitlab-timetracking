@@ -40,11 +40,11 @@ describe('processLeaderboard', () => {
         expect(Number.isNaN(result[0].percentage)).toBe(false);
     });
 
-    it('aggregates seconds to hours, counts distinct issues, ignores null iid', () => {
+    it('aggregates seconds to hours, counts distinct issue URLs, ignores absent URLs', () => {
         const logs: Timelog[] = [
-            makeTimelog({ user: { name: 'Alice' }, timeSpent: 3600, issue: { title: 't', iid: '1', webUrl: '', labels: labels(), timeEstimate: 0, totalTimeSpent: 0 } }),
-            makeTimelog({ user: { name: 'Alice' }, timeSpent: 3600, issue: { title: 't', iid: '1', webUrl: '', labels: labels(), timeEstimate: 0, totalTimeSpent: 0 } }),
-            // iid empty string → falsy → not counted
+            makeTimelog({ user: { name: 'Alice' }, timeSpent: 3600 }),
+            makeTimelog({ user: { name: 'Alice' }, timeSpent: 3600 }),
+            // URL empty string → not counted
             makeTimelog({ user: { name: 'Alice' }, timeSpent: 1800, issue: { title: 't', iid: '', webUrl: '', labels: labels(), timeEstimate: 0, totalTimeSpent: 0 } }),
             // issue null → not counted
             makeTimelog({ user: { name: 'Alice' }, timeSpent: 1800, issue: null }),
@@ -411,6 +411,54 @@ describe('processPersonDetails', () => {
 // processChartData (public API; covers remaining branches)
 // ---------------------------------------------------------------------------
 describe('processChartData', () => {
+    it('splits time across distinct categories consistently in every time-based aggregation', () => {
+        const issue = makeIssue({ labels: labels('Implementierung', 'implementation', 'category::implementation', 'architecture', 'bug') });
+        const log = makeTimelog({ issue, timeSpent: 7200 });
+        const data = processChartData([issue], [log]);
+        for (const category of ['Implementierung', 'Architektur & Design']) {
+            expect(data.pieData.find(point => point.name === category)?.value).toBe(1);
+            expect(data.labelsTimeline[0][category]).toBe(1);
+            expect(data.userCategoryMatrix[0][category]).toBe(1);
+            expect(data.personDetails[0].categoryHours[category]).toBe(1);
+            expect(data.projectMetrics.sprintData[0].categoryHours[category]).toBe(1);
+            expect(data.projectMetrics.categoryDistribution.find(point => point.category === category)?.hours).toBe(1);
+            expect(data.issueComplexityData.find(point => point.category === category)?.totalTime).toBe(1);
+            expect(data.issueComplexityData.find(point => point.category === category)?.totalIssues).toBe(1);
+        }
+        expect(data.pieData.reduce((sum, point) => sum + point.value, 0)).toBe(2);
+        expect(data.userCategoryMatrix[0].total).toBe(2);
+    });
+    it('does not merge issues or create collaboration across projects sharing the same iid', () => {
+        const first = makeIssue({ labels: labels('Implementierung') });
+        const second = makeIssue({ webUrl: 'https://gitlab.com/other/project/-/issues/1', labels: labels('architecture') });
+        const logs = [
+            makeTimelog({ issue: first }),
+            makeTimelog({ issue: second }),
+            makeTimelog({ issue: second, user: { name: 'Bob' } }),
+        ];
+        const data = processChartData([first, second], logs);
+        expect(data.leaderboard.find(entry => entry.name === 'Alice')?.issueCount).toBe(2);
+        expect(data.collaborationData).toEqual([{ source: 'Alice', target: 'Bob', value: 1 }]);
+        expect(data.issueComplexityData.find(point => point.category === 'Implementierung')?.totalTime).toBe(1);
+        expect(data.issueComplexityData.find(point => point.category === 'Architektur & Design')?.totalTime).toBe(2);
+        expect(data.averageTeamMembersData.find(point => point.category === 'Implementierung')?.averageMembers).toBe(1);
+        expect(data.averageTeamMembersData.find(point => point.category === 'Architektur & Design')?.averageMembers).toBe(2);
+    });
+    it('pads all three context weeks even without logs and keeps selected KPI hours at zero', () => {
+        const data = processChartData([], [], [], new Date('2026-11-03'), 2, ['Alice']);
+        expect(data.lineData).toHaveLength(3);
+        expect(data.projectMetrics.contextSprintData).toHaveLength(3);
+        expect(data.projectMetrics.contextSprintData?.map(sprint => sprint.totalHours)).toEqual([0, 0, 0]);
+        expect(data.projectMetrics.sprintData).toHaveLength(1);
+        expect(data.projectMetrics.totalSprints).toBe(1);
+        expect(data.projectMetrics.averageVelocity).toBe(0);
+    });
+    it('includes issue-less logs in time series and preserves uncategorized hours in totals', () => {
+        const data = processChartData([], [makeTimelog({ issue: null })]);
+        expect(data.lineData[0].Alice).toBe(1);
+        expect(data.userCategoryMatrix[0].total).toBe(1);
+        expect(data.personDetails[0].categoryHours.Sonstige).toBe(1);
+    });
     it('empty input produces empty-friendly structure with heatmap fallback', () => {
         const data = processChartData([], []);
         // heatmap uses now-based 6-month fallback → non-empty grid
@@ -436,6 +484,9 @@ describe('processChartData', () => {
         const active = data.heatmapData.flat().filter(c => c.value > 0);
         expect(active).toHaveLength(1);
         expect(active[0].date).toBe('2026-11-09'); // Monday (UTC), not 2026-11-10
+        expect(active[0].day).toBe('Montag');
+        expect(data.productivityPatterns.peakHour.hour).toBe('23:00');
+        expect(data.productivityPatterns.peakDay.day).toBe('Montag');
     });
 
     it('aggregates pie/bar/line for a single user with implementation label', () => {
@@ -475,10 +526,11 @@ describe('processChartData', () => {
         ];
         const data = processChartData([], ctx, ctx, new Date('2026-11-10T00:00:00Z'), 1);
         expect(data.lineData.length).toBe(3);
-        // sprint loop starts at the series week; selected + next empty slot are kept
-        expect(data.projectMetrics.sprintData.length).toBe(2);
+        // All three weeks are present, even when the previous week has no activity.
+        expect(data.projectMetrics.contextSprintData?.length).toBe(3);
+        expect(data.projectMetrics.sprintData.length).toBe(1);
         // the data week carries hours, the context slot is an empty (0h) slot
-        expect(data.projectMetrics.sprintData.some(s => s.totalHours === 0)).toBe(true);
+        expect(data.projectMetrics.contextSprintData?.some(s => s.totalHours === 0)).toBe(true);
     });
 
     it('selectedFrom + contextTimelogs with weekStartsOn=2 pads VLW context slots', () => {
@@ -507,7 +559,7 @@ describe('processChartData', () => {
     });
 
     it('builds collaboration, complexity and average-team-member data for multi-user issue', () => {
-        const sharedIssue = { title: 't', iid: '42', webUrl: '', labels: labels('Implementierung'), timeEstimate: 0, totalTimeSpent: 0 };
+        const sharedIssue = makeIssue({ iid: '42', labels: labels('Implementierung') });
         const logs: Timelog[] = [
             makeTimelog({ user: { name: 'Alice' }, timeSpent: 3600, issue: { ...sharedIssue } }),
             makeTimelog({ user: { name: 'Bob' }, timeSpent: 3600, issue: { ...sharedIssue } }),

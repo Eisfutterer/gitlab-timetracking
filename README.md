@@ -23,12 +23,40 @@ A self-hosted web dashboard for visualizing GitLab issue-based time tracking dat
 | **Presentation Mode** | Fullscreen slide-through with keyboard navigation |
 | **Report Export** | Self-contained HTML report download |
 | **System Status** | Toolkit popup (wrench button, bottom-left) showing live GitLab API reachability, response time, token validity, and issue/epic/member counts for the currently selected group scope; auto-refreshes every 30s |
+| **Per-user starting group** | Optional `AUTH_USER_GROUPS` mapping in `.env.local`: open a specific GitLab group after login; users without a mapping start with all groups. See setup step 3. |
+| **Language switch** | Language icon in the bottom-left toolbar toggles the dashboard between German and English; the choice is saved locally in the browser. |
 
 ### Date filter modes
 
-- **CW** — ISO calendar week (Mon–Sun). Current week is marked `← current`. Single-week selection shows ±1 week context in all charts.
-- **LW** — Lecture week (Tue–Mon), numbered from the first Tuesday of the project. Same ±1 context logic.
-- **Custom** — custom date range.
+- **KW** — ISO calendar week (Mon–Sun). Current week is marked `← aktuell`. Single-week selection shows the previous, selected and following week in time-series charts.
+- **VLW** — Lecture week (Tue–Mon), numbered from the first Tuesday of the project. Same ±1 context logic.
+- **Zeitraum** — custom date range, without context weeks.
+
+All date boundaries, day/week buckets and productivity statistics use **UTC**. The final selected day is included in full. The explicit filter mode is saved in the URL (`mode=kw|vlw|custom`) and restored on reload. Older URLs with dates but no mode are treated as custom ranges.
+
+The default scope is **all discovered course groups**. Optionally configure a per-user landing group with `AUTH_USER_GROUPS` in `.env.local`; after login that group is selected via the URL. Missing/empty entries or `all` open all groups. This is a starting view, not an access restriction: other groups remain selectable. Only official GitLab timelogs from direct, non-bot group members count; membership is matched by username, not display name. Issue identities use their globally unique URLs, and overlapping timelog results are deduplicated by GitLab ID.
+
+Epic/Gantt views always retain the complete issue hierarchy for the selected group. With a date filter, analytical issue lists include only issues with time booked in that range, and their booked-time values reflect that range. Context weeks do not inflate selected-period KPIs.
+
+Multiple labels resolving to the same category count once. Time is split equally between distinct recognized categories in category charts, sprint statistics and person details. Uncategorized time remains in total hours but does not appear in the four canonical category buckets.
+
+### Interface language
+
+Click the **language/translation icon** in the bottom-left toolbar to switch **Deutsch ↔ English**. German is the default. The preference is stored in browser local storage and restored after reload; if storage is disabled, switching still works for the current visit. No server setup or translation API is required.
+
+Translations are local and apply to navigation, controls, cards, chart/category labels, and activity dates. GitLab issue/epic/milestone titles, descriptions, group names, and member names remain unchanged. Switching does not reset filters or alter category data keys/calculations. Generated HTML reports currently retain their German wording.
+
+### Loading performance and freshness
+
+- GitLab responses and **complete dashboard snapshots** are cached server-side for **30 seconds**. A snapshot's TTL starts only after all fetches finish. Errors are not cached; identical in-flight reads share a request. Cache keys isolate GitLab API/token configuration, group scopes, and date ranges.
+- **Jetzt aktualisieren** invalidates the current configuration's cache before reloading the dashboard and notifying mounted group selectors/comparisons. Authentication and the live system-status probe remain uncached.
+- Issues, epic metadata, and group members start loading in parallel; timelogs start as soon as membership is known. Epics normally reuse full issue records via lightweight URL references. Large epics and cross-group references use a fully paginated fallback.
+- Dropdown options use the lightweight `/api/group-list` endpoint. `/api/groups` calculates comparison totals only when the comparison section is mounted, fetching only the fields needed for those totals.
+- Chart sections mount when approaching the viewport or when selected in the sidebar; once mounted, they remain available. Local Suspense boundaries keep a downloading chart module from replacing the whole dashboard and resetting the scroll position. Section placeholders reserve a minimum height. The initial sections and presentation mode are not deferred, and report export still receives the full dataset. There is no artificial 400 ms loading delay.
+
+**No record limits are introduced:** group discovery, members, issues, epics, nested epic issues, and timelogs follow all cursor pages. Cache eviction removes cached entries, never records from a dataset. Failed or non-advancing pagination is surfaced as an error instead of silently showing partial data. The first uncached load still depends on GitLab latency.
+
+The cache is in memory in the self-hosted Node process. A restart clears it; multiple replicas would require a shared cache/invalidation mechanism for coordinated refreshes. Pages remain `force-dynamic`; this is a data cache, not a shared authenticated-page cache.
 
 ---
 
@@ -114,6 +142,11 @@ GITLAB_TOKEN=glpat-xxxxxxxxxxxxxxxxxxxx
 # Escape every $ in bcrypt hashes as \$  (dotenv would expand $2b as a variable otherwise)
 AUTH_USERS={"alice":"\$2b\$12\$<hash>","bob":"\$2b\$12\$<hash>"}
 
+# Optional starting group after login (keys are dashboard login usernames)
+# Leave {} for all groups; add full GitLab group paths to choose a user's start view
+AUTH_USER_GROUPS={}
+# Example: AUTH_USER_GROUPS={"alice":"your-org/your-course/your-group","bob":"all"}
+
 # Random secret for signing session cookies — generate with:
 # node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 AUTH_SESSION_SECRET=your_64_char_hex_secret
@@ -145,6 +178,22 @@ To add more users, extend the JSON object:
 ```env
 AUTH_USERS={"alice":"\$2b\$12\$...", "bob":"\$2b\$12\$..."}
 ```
+
+#### Per-user starting group
+
+In the **same `.env.local` file**, add an optional JSON mapping using the login usernames from `AUTH_USERS`:
+
+```env
+AUTH_USER_GROUPS={"alice":"dhbw-se/software-engineering-i-tinf25b6/g4-mergeconflict","bob":"all"}
+```
+
+| Configuration | Starting view after login |
+|---|---|
+| `"alice":"dhbw-se/software-engineering-i-tinf25b6/g4-mergeconflict"` | The specified GitLab group |
+| `"bob":"all"` or `"bob":""` | All groups |
+| Username missing, `AUTH_USER_GROUPS={}`, or variable omitted | All groups |
+
+Keys are **dashboard login usernames from `AUTH_USERS`**, not GitLab member names. Use full GitLab group paths, not URLs or display names. The existing `AUTH_USERS` password-hash format is unchanged. **Restart the server after changing the configuration.** Users can still switch groups manually; this setting does not grant or restrict access. Opening `/` without an explicit group also shows all groups; the preference is applied by the login redirect.
 
 ---
 
@@ -188,7 +237,7 @@ The simplest zero-config option is [Cloudflare Tunnel](https://developers.cloudf
 cloudflared tunnel --url http://localhost:4823
 ```
 
-Cloudflare handles HTTPS. The dashboard's session cookies are already configured for this setup (`secure: false` at the app level; Cloudflare enforces HTTPS at the edge).
+Cloudflare handles HTTPS. Set `AUTH_COOKIE_SECURE=true` in `.env.local` for public HTTPS access, including when using the development server behind the tunnel. Session cookies default to `Secure` in production and permit local HTTP in development. For a strictly local HTTP production/Docker deployment, explicitly set `AUTH_COOKIE_SECURE=false`. Never use that override for a publicly accessible deployment.
 
 ---
 
@@ -206,6 +255,7 @@ What is covered:
 
 - **Data-processing / logic** (`lib/processData.ts`, `lib/gamification.ts`, `lib/auth*.ts`, `lib/gitlab.ts`, `lib/generateReport.ts`, `lib/utils.ts`, `config/dashboardConfig.ts`, `app/api/status/route.ts`) — unit-tested at ~100% lines/functions, including edge cases (empty inputs, null dates, division-by-zero guards, `/spend` note parsing, category resolution, sprint/week bucketing, token round-trips, rate limiting, GraphQL pagination + fetch mocking, status probe online/offline/401 handling).
 - **Core components** (`MilestoneGanttView`, `GanttView`, `GanttViewV2`, `EpicGraph`, `DateFilterBar`, `SystemStatus`) — their internal helpers are unit-tested, plus render/interaction tests (view toggles, collapse, filters, milestone links, milestone date fallback + epic span propagation, no duplicate-key warnings, status modal open/close/refresh).
+- **Dashboard orchestration and date filters** (`components/Dashboard.tsx`, `lib/dashboardFilters.ts`) — default/explicit group scopes, username-based membership, full Gantt vs. filtered analytical issues, UTC end-day inclusion, explicit week modes, context-only chart data and German validation errors.
 
 `npm run test:coverage` enforces a **per-file coverage gate** (configured in `vitest.config.mts`) — the run fails if a tracked file drops below its threshold. Test fixtures live in `test/fixtures.ts`; shared setup in `test/setup.ts`.
 

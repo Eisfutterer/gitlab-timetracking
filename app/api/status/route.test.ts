@@ -4,7 +4,7 @@ import { GET } from '@/app/api/status/route';
 import type { SystemStatus } from '@/app/api/status/route';
 
 function mockFetchOnce(impl: () => Promise<Response> | Response) {
-    const fn = vi.fn((_url: string | URL, _init?: RequestInit) => impl() as Promise<Response>);
+    const fn = vi.fn<(...args: [string | URL, RequestInit?]) => Promise<Response>>(() => Promise.resolve(impl()));
     vi.stubGlobal('fetch', fn);
     return fn;
 }
@@ -83,7 +83,7 @@ describe('GET /api/status', () => {
             expect(s.data.members).toBe(2);
         });
 
-        it('whitespace-only group is treated as "all groups"', async () => {
+        it('whitespace-only group defaults to all groups', async () => {
             mockFetchOnce(() => jsonResponse({ data: { group: { descendantGroups: { nodes: [] } } } }));
             const s = await callGet('   ');
             expect(s.scope.allGroups).toBe(true);
@@ -91,7 +91,14 @@ describe('GET /api/status', () => {
         });
     });
 
-    describe('all groups (no group param)', () => {
+    describe('all groups (?group=all)', () => {
+        it('defaults to all groups without a query parameter', async () => {
+            const fn = mockFetchOnce(() => jsonResponse({ data: { group: { descendantGroups: { nodes: [] } } } }));
+            const s = await callGet();
+            expect(s.scope).toEqual({ label: 'Alle Gruppen', allGroups: true });
+            const body = JSON.parse((fn.mock.calls[0][1] as RequestInit).body as string);
+            expect(body.query).toContain('descendantGroups');
+        });
         it('aggregates counts across descendant groups', async () => {
             const fn = mockFetchOnce(() => jsonResponse({
                 data: {
@@ -105,7 +112,7 @@ describe('GET /api/status', () => {
                     },
                 },
             }));
-            const s = await callGet();
+            const s = await callGet('all');
             expect(s.data).toEqual({ issues: 15, epics: 3, members: 3 });
             expect(s.scope).toEqual({ label: 'Alle Gruppen', allGroups: true });
             const body = JSON.parse((fn.mock.calls[0][1] as RequestInit).body as string);
@@ -114,7 +121,7 @@ describe('GET /api/status', () => {
 
         it('handles an empty descendant list as zeros', async () => {
             mockFetchOnce(() => jsonResponse({ data: { group: { descendantGroups: { nodes: [] } } } }));
-            const s = await callGet();
+            const s = await callGet('all');
             expect(s.data).toEqual({ issues: 0, epics: 0, members: 0 });
         });
 
@@ -122,7 +129,7 @@ describe('GET /api/status', () => {
             mockFetchOnce(() => jsonResponse({
                 data: { group: { descendantGroups: { nodes: [{ issues: null, epics: null, groupMembers: null }] } } },
             }));
-            const s = await callGet();
+            const s = await callGet('all');
             expect(s.data).toEqual({ issues: 0, epics: 0, members: 0 });
         });
     });

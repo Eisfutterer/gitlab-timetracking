@@ -1,4 +1,5 @@
 "use client"
+import { UiText } from './LanguageProvider';
 
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Epic, EpicIssue } from '../types/dashboard';
@@ -250,7 +251,7 @@ export default function GanttViewV2({ epics }: { epics: Epic[] }) {
     }, [minDate, totalDays, today]);
 
     if (epics.length === 0) {
-        return <p className="text-sm text-muted-foreground">Keine Epics gefunden.</p>;
+        return <p className="text-sm text-muted-foreground"><UiText text={"Keine Epics gefunden."} /></p>;
     }
 
     return (
@@ -263,12 +264,9 @@ export default function GanttViewV2({ epics }: { epics: Epic[] }) {
                         checked={showOnlyExplicit}
                         onChange={e => setShowOnlyExplicit(e.target.checked)}
                         className="rounded border-border"
-                    />
-                    Nur Issues mit Datum (eigenes oder Meilenstein)
-                </label>
+                    /><UiText text={"Nur Issues mit Datum (eigenes oder Meilenstein)"} /></label>
                 <span className="ml-auto">
-                    {rows.filter(r => !r.isEpic && r.hasExplicitDates).length} / {allRows.filter(r => !r.isEpic).length} Issues mit Datum
-                </span>
+                    {rows.filter(r => !r.isEpic && r.hasExplicitDates).length} / {allRows.filter(r => !r.isEpic).length}<UiText text={" Issues mit Datum"} /></span>
             </div>
 
             <div className="flex w-full overflow-hidden rounded-lg border border-border">
@@ -319,7 +317,7 @@ export default function GanttViewV2({ epics }: { epics: Epic[] }) {
                             <text key={`wl-${i}`} x={w.x + w.w / 2} y={14} textAnchor="middle"
                                 fontSize={10} fontWeight={600} fill="currentColor"
                                 className="text-muted-foreground" style={{ userSelect: 'none' }}>
-                                {w.label}
+                                <UiText text={w.label} />
                             </text>
                         ))}
                         {/* day ticks */}
@@ -361,9 +359,7 @@ export default function GanttViewV2({ epics }: { epics: Epic[] }) {
                                 <line x1={todayX + DAY_W / 2} y1={HEADER_H} x2={todayX + DAY_W / 2} y2={svgH}
                                     stroke="#ef4444" strokeWidth={1.5} strokeDasharray="4 3" opacity={0.7} />
                                 <text x={todayX + DAY_W / 2} y={HEADER_H - 4} textAnchor="middle"
-                                    fontSize={9} fill="#ef4444" fontWeight={600} style={{ userSelect: 'none' }}>
-                                    Heute
-                                </text>
+                                    fontSize={9} fill="#ef4444" fontWeight={600} style={{ userSelect: 'none' }}><UiText text={"Heute"} /></text>
                             </g>
                         )}
 
@@ -424,15 +420,13 @@ export default function GanttViewV2({ epics }: { epics: Epic[] }) {
                         {fmtDateLong(tooltip.row.start)} → {fmtDateLong(tooltip.row.end)}
                     </p>
                     {!tooltip.row.isEpic && tooltip.row.dateSource === 'milestone' && (
-                        <p className="mt-0.5" style={{ color: '#a78bfa' }}>
-                            📅 aus Meilenstein{tooltip.row.milestoneTitle ? ` „${tooltip.row.milestoneTitle}"` : ''} abgeleitet
-                        </p>
+                        <p className="mt-0.5" style={{ color: '#a78bfa' }}><UiText text={"📅 aus Meilenstein"} />{tooltip.row.milestoneTitle ? ` „${tooltip.row.milestoneTitle}"` : ''}<UiText text={" abgeleitet"} /></p>
                     )}
                     {!tooltip.row.isEpic && tooltip.row.dateSource === 'derived' && (
-                        <p className="text-amber-400 mt-0.5 italic">Kein Datum — aus createdAt/closedAt abgeleitet</p>
+                        <p className="text-amber-400 mt-0.5 italic"><UiText text={"Kein Datum — aus createdAt/closedAt abgeleitet"} /></p>
                     )}
                     {tooltip.row.isEpic && (
-                        <p className="text-muted-foreground mt-0.5 italic">Zeitraum aus untergeordneten Issues</p>
+                        <p className="text-muted-foreground mt-0.5 italic"><UiText text={"Zeitraum aus untergeordneten Issues"} /></p>
                     )}
                     {tooltip.row.assignees.length > 0 && (
                         <p className="text-muted-foreground mt-0.5">👤 {tooltip.row.assignees.join(', ')}</p>

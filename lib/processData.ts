@@ -1,13 +1,10 @@
-import { format, getWeek, addMonths, subMonths } from 'date-fns';
-import { de } from 'date-fns/locale';
 import {
     CATEGORY_MAP,
-    CATEGORY_PATTERNS,
     CATEGORY_LIST,
-    CATEGORY_ALIASES,
     TIME_CONFIG,
     GERMAN_DAYS,
-    TEAM_MEMBERS,
+    resolveCategoryLabel,
+    resolveCategoryLabels,
 } from '@/config/dashboardConfig';
 import {
     Issue,
@@ -19,7 +16,7 @@ import {
     IssueComplexityData,
     HeatmapData,
 } from '@/types/dashboard';
-import { calculateGamification } from '@/lib/gamification';
+import { isoWeek } from '@/lib/dashboardFilters';
 import { LabelTimelinePoint, UserCategoryRow, CFDDataPoint, PersonDetail } from '@/types/dashboard';
 
 // ── UTC date helpers ───────────────────────────────────────────────────────────
@@ -47,6 +44,27 @@ function utcAddWeeks(d: Date, n: number): Date {
     const r = new Date(d);
     r.setUTCDate(r.getUTCDate() + n * 7);
     return r;
+}
+
+function utcDateLabel(d: Date): string {
+    return `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`;
+}
+
+function weekLabel(d: Date, weekStartsOn: 0 | 1 | 2): string {
+    return weekStartsOn === 2 ? `VLW (${utcDateLabel(d)})` : `KW ${String(isoWeek(d)).padStart(2, '0')} (${utcDateLabel(d)})`;
+}
+
+// Unknown labels do not dilute known categories; wholly uncategorized work stays Sonstige.
+function categoriesForLog(log: Timelog): string[] {
+    const categories = resolveCategoryLabels((log.issue?.labels?.nodes ?? []).map(label => label.title));
+    return categories.length > 0 ? categories : ['Sonstige'];
+}
+
+function addCategoryHours(target: Record<string, number>, log: Timelog): void {
+    const categories = categoriesForLog(log);
+    categories.forEach(category => {
+        target[category] = (target[category] ?? 0) + log.timeSpent / TIME_CONFIG.SECONDS_PER_HOUR / categories.length;
+    });
 }
 
 
@@ -87,7 +105,7 @@ export function processLeaderboard(timelogs: Timelog[], knownMembers?: readonly 
         const name = log.user.name;
         if (!userMap[name]) userMap[name] = { seconds: 0, issues: new Set() };
         userMap[name].seconds += log.timeSpent;
-        if (log.issue?.iid) userMap[name].issues.add(log.issue.iid);
+        if (log.issue?.webUrl) userMap[name].issues.add(log.issue.webUrl);
     });
 
     const entries = Object.entries(userMap)
@@ -144,33 +162,14 @@ export function parseSpendNotes(
 }
 
 
-// Resolve a list of label titles to a known category.
-// Priority: 1) exact match against CATEGORY_LIST  2) alias map  3) regex patterns  4) 'Sonstige'
-// Handles namespaced labels like "category::project-management" by stripping the prefix.
+// Single-category compatibility helper; aggregations use all distinct categories.
 export function resolveCategory(labelTitles: string[]): string {
-    if (labelTitles.length === 0) return 'Sonstige';
-    const stripped = (l: string) => l.includes('::') ? l.split('::').slice(1).join('::') : l;
-    // exact match against canonical names (case-insensitive), try both original and stripped
-    for (const label of labelTitles) {
-        for (const t of [label, stripped(label)]) {
-            const match = CATEGORY_LIST.find(c => c.toLowerCase() === t.toLowerCase());
-            if (match) return match;
-        }
-    }
-    // alias map (e.g. "architecture" → "Architektur & Design")
-    for (const label of labelTitles) {
-        const alias = CATEGORY_ALIASES[stripped(label).toLowerCase()] ?? CATEGORY_ALIASES[label.toLowerCase()];
-        if (alias) return alias;
-    }
-    // regex fallback
-    const found = CATEGORY_PATTERNS.find(p => labelTitles.some(l => p.pattern.test(stripped(l)) || p.pattern.test(l)));
-    return found?.category ?? 'Sonstige';
+    return resolveCategoryLabels(labelTitles)[0] ?? 'Sonstige';
 }
 
 // Exported single-label variant for use in client components
 export function resolveSingleLabel(labelTitle: string): string | null {
-    const result = resolveCategory([labelTitle]);
-    return result === 'Sonstige' ? null : result;
+    return resolveCategoryLabel(labelTitle);
 }
 
 export function processCFD(issues: Issue[], weekStartsOn: 0 | 1 | 2 = 1, selectedFrom?: Date): CFDDataPoint[] {
@@ -202,9 +201,7 @@ export function processCFD(issues: Issue[], weekStartsOn: 0 | 1 | 2 = 1, selecte
         cumOpened += counts.opened;
         cumClosed += counts.closed;
         const d = new Date(isoWeekStart);
-        const label = weekStartsOn === 2
-            ? `VLW (${format(d, 'dd.MM.yyyy')})`
-            : `KW ${format(d, 'II')} (${format(d, 'dd.MM.yyyy')})`;
+        const label = weekLabel(d, weekStartsOn);
         return { date: label, opened: cumOpened, closed: cumClosed, total: cumOpened };
     });
 }
@@ -216,14 +213,13 @@ export function processLabelsTimeline(timelogs: Timelog[], weekStartsOn: 0 | 1 |
         const d = new Date(log.spentAt);
         const weekStart = utcStartOfWeek(d, weekStartsOn);
         const week = utcDayKey(weekStart);
-        const kwLabel = weekStartsOn === 2
-            ? `VLW (${format(weekStart, 'dd.MM.yyyy')})`
-            : `KW ${format(weekStart, 'II')} (${format(weekStart, 'dd.MM.yyyy')})`;
-        const labels = log.issue?.labels?.nodes?.map(n => n.title) ?? [];
-        const category = resolveCategory(labels);
+        const kwLabel = weekLabel(weekStart, weekStartsOn);
 
         if (!weekMap[week]) weekMap[week] = { __label: kwLabel };
-        weekMap[week][category] = ((weekMap[week][category] as number) ?? 0) + log.timeSpent / 3600;
+        const categories = categoriesForLog(log);
+        categories.forEach(category => {
+            weekMap[week][category] = ((weekMap[week][category] as number) ?? 0) + log.timeSpent / 3600 / categories.length;
+        });
     });
 
     // If single week selected, ensure prev/selected/next slots exist
@@ -232,9 +228,7 @@ export function processLabelsTimeline(timelogs: Timelog[], weekStartsOn: 0 | 1 |
         [-1, 0, 1].forEach(offset => {
             const wStart = utcAddWeeks(selStart, offset);
             const key = utcDayKey(wStart);
-            const label = weekStartsOn === 2
-                ? `VLW (${format(wStart, 'dd.MM.yyyy')})`
-                : `KW ${format(wStart, 'II')} (${format(wStart, 'dd.MM.yyyy')})`;
+            const label = weekLabel(wStart, weekStartsOn);
             if (!weekMap[key]) weekMap[key] = { __label: label };
         });
     }
@@ -258,11 +252,8 @@ export function processUserCategoryMatrix(timelogs: Timelog[], knownMembers?: re
     (knownMembers ?? []).forEach(name => { userMap[name] = {}; });
     timelogs.forEach(log => {
         const user = log.user.name;
-        const labels = log.issue?.labels?.nodes?.map(n => n.title) ?? [];
-        const category = resolveCategory(labels);
-
         if (!userMap[user]) userMap[user] = {};
-        userMap[user][category] = (userMap[user][category] ?? 0) + log.timeSpent / 3600;
+        addCategoryHours(userMap[user], log);
     });
 
     // always show all 4 categories, even if zero
@@ -298,10 +289,8 @@ export function processPersonDetails(
 
     timelogs.forEach(log => {
         const user = log.user.name;
-        const labels = log.issue?.labels?.nodes?.map(n => n.title) ?? [];
-        const cat = resolveCategory(labels);
         if (!userCatMap[user]) userCatMap[user] = {};
-        userCatMap[user][cat] = (userCatMap[user][cat] ?? 0) + log.timeSpent / 3600;
+        addCategoryHours(userCatMap[user], log);
     });
 
     return Object.entries(userCatMap).map(([name, categoryHours]) => {
@@ -330,8 +319,7 @@ export function processPersonDetails(
                 const logMonday = utcDayKey(utcStartOfWeek(new Date(log.spentAt), weekStartsOn));
                 return log.user.name === name && logMonday === spMondayFmt;
             }).forEach(log => {
-                const cat = resolveCategory(log.issue?.labels?.nodes?.map(n => n.title) ?? []);
-                thisCatHours[cat] = (thisCatHours[cat] ?? 0) + log.timeSpent / 3600;
+                addCategoryHours(thisCatHours, log);
             });
         }
 
@@ -343,8 +331,7 @@ export function processPersonDetails(
                 const logMonday = utcDayKey(utcStartOfWeek(new Date(log.spentAt), weekStartsOn));
                 return log.user.name === name && logMonday === spMondayFmt;
             }).forEach(log => {
-                const cat = resolveCategory(log.issue?.labels?.nodes?.map(n => n.title) ?? []);
-                lastCatHours[cat] = (lastCatHours[cat] ?? 0) + log.timeSpent / 3600;
+                addCategoryHours(lastCatHours, log);
             });
         }
 
@@ -368,33 +355,15 @@ export function processChartData(
 ): ChartData {
     // contextTimelogs: ±1 week around selected KW, for time-series charts only.
     const seriesLogs = contextTimelogs ?? timelogs;
-    function matchCategory(labelTitle: string): string | null {
-        const stripped = labelTitle.includes('::') ? labelTitle.split('::').slice(1).join('::') : labelTitle;
-        // alias map first
-        const alias = CATEGORY_ALIASES[stripped.toLowerCase()] ?? CATEGORY_ALIASES[labelTitle.toLowerCase()];
-        if (alias) return alias;
-        // exact canonical match
-        const exact = CATEGORY_LIST.find(c => c.toLowerCase() === stripped.toLowerCase() || c.toLowerCase() === labelTitle.toLowerCase());
-        if (exact) return exact;
-        // regex patterns
-        for (const { category, pattern } of CATEGORY_PATTERNS) {
-            if (pattern.test(stripped) || pattern.test(labelTitle)) return category;
-        }
-        return null;
-    }
 
     // === 1. Piechart (Kategorie-Zeiten gesamt) ===
     const categoryMap: Record<string, number> = { ...CATEGORY_MAP };
 
     timelogs.forEach(log => {
-        if (log.issue && log.issue.labels && log.issue.labels.nodes) {
-            log.issue.labels.nodes.forEach(label => {
-                const cat = matchCategory(label.title);
-                if (cat !== null) {
-                    categoryMap[cat] += log.timeSpent;
-                }
-            });
-        }
+        const categories = categoriesForLog(log);
+        categories.forEach(cat => {
+            if (cat in categoryMap) categoryMap[cat] += log.timeSpent / categories.length;
+        });
     });
 
     const pieData = Object.entries(categoryMap).map(([name, value]) => ({
@@ -405,26 +374,20 @@ export function processChartData(
     // === 2. Linechart (Zeit/Woche/Person) — uses seriesLogs for ±1 KW context ===
     const weeklyMap: Record<string, Record<string, number | string>> = {};
     seriesLogs.forEach(log => {
-        if (log.issue && log.issue.labels && log.issue.labels.nodes) {
-            const d = new Date(log.spentAt);
-            const weekStart = utcStartOfWeek(d, weekStartsOn);
-            const week = utcDayKey(weekStart);
-            const kwLabel = weekStartsOn === 2
-                ? `VLW (${format(weekStart, 'dd.MM.yyyy')})`
-                : `KW ${format(weekStart, 'II')} (${format(weekStart, 'dd.MM.yyyy')})`;
-            const user = log.user.name;
-            if (!weeklyMap[week]) weeklyMap[week] = { __label: kwLabel };
-            weeklyMap[week][user] = ((weeklyMap[week][user] as number) ?? 0) + log.timeSpent;
-        }
+        const d = new Date(log.spentAt);
+        const weekStart = utcStartOfWeek(d, weekStartsOn);
+        const week = utcDayKey(weekStart);
+        const kwLabel = weekLabel(weekStart, weekStartsOn);
+        const user = log.user.name;
+        if (!weeklyMap[week]) weeklyMap[week] = { __label: kwLabel };
+        weeklyMap[week][user] = ((weeklyMap[week][user] as number) ?? 0) + log.timeSpent;
     });
 
     // If a single KW is selected, ensure prev/selected/next slots exist (even if empty)
     if (selectedFrom && contextTimelogs) {
         const ensureSlot = (wStart: Date) => {
             const key = utcDayKey(wStart);
-            const label = weekStartsOn === 2
-                ? `VLW (${format(wStart, 'dd.MM.yyyy')})`
-                : `KW ${format(wStart, 'II')} (${format(wStart, 'dd.MM.yyyy')})`;
+            const label = weekLabel(wStart, weekStartsOn);
             if (!weeklyMap[key]) weeklyMap[key] = { __label: label };
         };
         const selStart = utcStartOfWeek(selectedFrom, weekStartsOn);
@@ -470,26 +433,27 @@ export function processChartData(
     let firstDate: Date | null = null;
     let lastDate: Date | null = null;
 
-    timelogs.forEach(log => {
+    for (const log of timelogs) {
         const date = new Date(log.spentAt);
         const dateStr = utcDayKey(date);
         if (!firstDate || date < firstDate) firstDate = date;
         if (!lastDate || date > lastDate) lastDate = date;
         if (!heatmapRaw[dateStr]) heatmapRaw[dateStr] = 0;
         heatmapRaw[dateStr] += log.timeSpent;
-    });
+    }
 
     if (firstDate && lastDate) {
-        firstDate = subMonths(firstDate, 1);
-        lastDate = addMonths(lastDate, 1);
+        firstDate = new Date(Date.UTC(firstDate.getUTCFullYear(), firstDate.getUTCMonth() - 1, 1));
+        lastDate = new Date(Date.UTC(lastDate.getUTCFullYear(), lastDate.getUTCMonth() + 2, 0));
     } else {
         lastDate = new Date();
-        firstDate = subMonths(lastDate, 6);
+        firstDate = new Date(Date.UTC(lastDate.getUTCFullYear(), lastDate.getUTCMonth() - 6, 1));
     }
 
     const weeks: HeatmapData[][] = [];
-    // Sun-start grid, iterated in UTC so day buckets line up with the UTC-keyed heatmapRaw.
-    const currentDate = utcStartOfWeek(new Date(firstDate), 0);
+    const monthFormatter = new Intl.DateTimeFormat('de-DE', { month: 'long', timeZone: 'UTC' });
+    // Monday–Sunday grid, matching the displayed weekday labels (always UTC).
+    const currentDate = utcStartOfWeek(new Date(firstDate), 1);
 
     while (currentDate <= lastDate) {
         const week: HeatmapData[] = [];
@@ -498,10 +462,10 @@ export function processChartData(
             week.push({
                 date: dateStr,
                 value: heatmapRaw[dateStr] || 0,
-                day: format(currentDate, 'EEEE', { locale: de }),
-                month: format(currentDate, 'MMMM', { locale: de }),
-                week: getWeek(currentDate),
-                year: format(currentDate, 'yyyy'),
+                day: GERMAN_DAYS[currentDate.getUTCDay()],
+                month: monthFormatter.format(currentDate),
+                week: isoWeek(currentDate),
+                year: String(currentDate.getUTCFullYear()),
             });
             currentDate.setUTCDate(currentDate.getUTCDate() + 1);
         }
@@ -517,28 +481,16 @@ export function processChartData(
         ...seriesLogs.map(l => l.user.name),
     ]));
 
-    // Determine date range from seriesLogs (wider range when context provided)
-    let seriesFirstDate: Date | null = null;
-    let seriesLastDate: Date | null = null;
-    seriesLogs.forEach(log => {
-        const d = new Date(log.spentAt);
-        if (!seriesFirstDate || d < seriesFirstDate) seriesFirstDate = d;
-        if (!seriesLastDate || d > seriesLastDate) seriesLastDate = d;
-    });
-    const sprintRangeStart = seriesFirstDate ?? firstDate ?? new Date();
-    let   sprintRangeEnd   = seriesLastDate  ?? lastDate  ?? new Date();
-
-    // When a single week is selected, ensure the loop reaches next week
-    if (selectedFrom) {
-        const selStart   = utcStartOfWeek(selectedFrom, weekStartsOn);
-        const nextEnd = utcAddWeeks(selStart, 2);
-        if (nextEnd > sprintRangeEnd) sprintRangeEnd = nextEnd;
-    }
+    // A selected week has exactly three context slots, even when every slot is empty.
+    const seriesDates = seriesLogs.map(log => new Date(log.spentAt)).sort((a, b) => a.getTime() - b.getTime());
+    const sprintRangeStart = selectedFrom
+        ? utcAddWeeks(utcStartOfWeek(selectedFrom, weekStartsOn), -1) : seriesDates[0] ?? firstDate;
+    const sprintRangeEnd = selectedFrom
+        ? utcAddWeeks(utcStartOfWeek(selectedFrom, weekStartsOn), 1) : seriesDates[seriesDates.length - 1] ?? lastDate;
 
     let sprintStart = utcStartOfWeek(new Date(sprintRangeStart), weekStartsOn);
 
     const sprintEnd_ = new Date(sprintRangeEnd);
-    const totalCategoryHours: Record<string, number> = { ...CATEGORY_MAP };
 
     while (sprintStart <= sprintEnd_) {
         const sprintEnd = utcAddWeeks(sprintStart, 1);
@@ -547,20 +499,15 @@ export function processChartData(
             return logWeekStart >= sprintStart && logWeekStart < sprintEnd;
         });
 
-        const sprintLabel = weekStartsOn === 2
-            ? `VLW (${format(sprintStart, 'dd.MM.yyyy')})`
-            : `KW ${format(sprintStart, 'II')} (${format(sprintStart, 'dd.MM.yyyy')})`;
-        const sprintEndLabel = format(utcAddWeeks(sprintStart, 1), 'dd.MM.yyyy');
+        const sprintLabel = weekLabel(sprintStart, weekStartsOn);
+        const sprintEndLabel = utcDateLabel(utcAddWeeks(sprintStart, 1));
 
         if (sprintLogs.length > 0) {
             const totalHours = sprintLogs.reduce((s, l) => s + l.timeSpent, 0) / TIME_CONFIG.SECONDS_PER_HOUR;
             const sprintCategoryHours: Record<string, number> = { ...CATEGORY_MAP };
 
             sprintLogs.forEach(log => {
-                const labels = log.issue?.labels?.nodes?.map(n => n.title) ?? [];
-                const cat = resolveCategory(labels);
-                sprintCategoryHours[cat] = (sprintCategoryHours[cat] ?? 0) + log.timeSpent / TIME_CONFIG.SECONDS_PER_HOUR;
-                totalCategoryHours[cat]  = (totalCategoryHours[cat]  ?? 0) + log.timeSpent / TIME_CONFIG.SECONDS_PER_HOUR;
+                addCategoryHours(sprintCategoryHours, log);
             });
 
             const userHours: Record<string, number> = {};
@@ -578,24 +525,14 @@ export function processChartData(
             });
         } else if (selectedFrom) {
             // Keep empty slot so ±1 week context always shows 3 data points
-            const selStart   = utcStartOfWeek(selectedFrom, weekStartsOn);
-            const prevStart  = utcAddWeeks(selStart, -1);
-            const nextStart  = utcAddWeeks(selStart, 1);
-            const sprintKey  = utcDayKey(sprintStart);
-            const isContextSlot =
-                sprintKey === utcDayKey(prevStart) ||
-                sprintKey === utcDayKey(selStart) ||
-                sprintKey === utcDayKey(nextStart);
-            if (isContextSlot) {
-                sprintData.push({
-                    sprintStart: sprintLabel,
-                    sprintEnd: sprintEndLabel,
-                    totalHours: 0,
-                    categoryHours: { ...CATEGORY_MAP },
-                    userHours: {},
-                    sprintNumber: sprintData.length + 1,
-                });
-            }
+            sprintData.push({
+                sprintStart: sprintLabel,
+                sprintEnd: sprintEndLabel,
+                totalHours: 0,
+                categoryHours: { ...CATEGORY_MAP },
+                userHours: {},
+                sprintNumber: sprintData.length + 1,
+            });
         }
 
         sprintStart = sprintEnd;
@@ -608,9 +545,13 @@ export function processChartData(
         });
     });
 
+    // Context is for charts only: KPI totals and category averages use the selected logs.
+    const metricSprints = selectedFrom ? 1 : new Set(timelogs.map(log => utcDayKey(utcStartOfWeek(new Date(log.spentAt), weekStartsOn)))).size;
+    const totalCategoryHours: Record<string, number> = { ...CATEGORY_MAP };
+    timelogs.forEach(log => addCategoryHours(totalCategoryHours, log));
     const categoryDistribution = Object.entries(totalCategoryHours).map(([category, hours]) => ({
         category,
-        hours: sprintData.length > 0 ? hours / sprintData.length : 0,
+        hours: metricSprints > 0 ? hours / metricSprints : 0,
     }));
 
     // === Average Team Members per Issue ===
@@ -620,10 +561,9 @@ export function processChartData(
 
     timelogs.forEach(log => {
         if (log.issue && log.issue.labels && log.issue.labels.nodes) {
-            const issueId = log.issue.iid;
-            log.issue.labels.nodes.forEach(label => {
-                const cat = matchCategory(label.title);
-                if (cat !== null) {
+            const issueId = log.issue.webUrl;
+            categoriesForLog(log).forEach(cat => {
+                if (cat !== 'Sonstige') {
                     if (!categoryTeamMembers[cat]) {
                         categoryTeamMembers[cat] = new Set<string>();
                         categoryIssueCount[cat] = new Set<string>();
@@ -659,12 +599,11 @@ export function processChartData(
 
     timelogs.forEach(log => {
         if (log.issue && log.issue.labels && log.issue.labels.nodes) {
-            const issueId = log.issue.iid;
+            const issueId = log.issue.webUrl;
             if (!issueTimeMap[issueId]) issueTimeMap[issueId] = 0;
             issueTimeMap[issueId] += log.timeSpent;
-            log.issue.labels.nodes.forEach(label => {
-                const cat = matchCategory(label.title);
-                if (cat !== null) {
+            categoriesForLog(log).forEach(cat => {
+                if (cat !== 'Sonstige') {
                     if (!categoryIssueTime[cat]) {
                         categoryIssueTime[cat] = { total: 0, count: 0 };
                     }
@@ -674,12 +613,13 @@ export function processChartData(
     });
 
     Object.entries(issueTimeMap).forEach(([issueId, time]) => {
-        const issue = timelogs.find(log => log.issue?.iid === issueId)?.issue;
+        const issueLog = timelogs.find(log => log.issue?.webUrl === issueId)!;
+        const issue = issueLog.issue;
         if (issue?.labels?.nodes) {
-            issue.labels.nodes.forEach(label => {
-                const cat = matchCategory(label.title);
-                if (cat && categoryIssueTime[cat]) {
-                    categoryIssueTime[cat].total += time;
+            const categories = categoriesForLog(issueLog);
+            categories.forEach(cat => {
+                if (categoryIssueTime[cat]) {
+                    categoryIssueTime[cat].total += time / categories.length;
                     categoryIssueTime[cat].count += 1;
                 }
             });
@@ -700,11 +640,11 @@ export function processChartData(
     const issueCollaborations: { [key: string]: Set<string> } = {};
 
     timelogs.forEach(log => {
-        if (log.issue?.iid) {
-            if (!issueCollaborations[log.issue.iid]) {
-                issueCollaborations[log.issue.iid] = new Set();
+        if (log.issue?.webUrl) {
+            if (!issueCollaborations[log.issue.webUrl]) {
+                issueCollaborations[log.issue.webUrl] = new Set();
             }
-            issueCollaborations[log.issue.iid].add(log.user.name);
+            issueCollaborations[log.issue.webUrl].add(log.user.name);
         }
     });
 
@@ -734,8 +674,8 @@ export function processChartData(
 
     timelogs.forEach(log => {
         const date = new Date(log.spentAt);
-        const hour = date.getHours();
-        const day = date.getDay();
+        const hour = date.getUTCHours();
+        const day = date.getUTCDay();
         hourlyPatterns[hour] = (hourlyPatterns[hour] || 0) + log.timeSpent;
         weeklyPatterns[day] = (weeklyPatterns[day] || 0) + log.timeSpent;
     });
@@ -753,11 +693,11 @@ export function processChartData(
     const peakHour = hourlyData.reduce((max, cur) => cur.value > max.value ? cur : max);
     const peakDay = weeklyData.reduce((max, cur) => cur.value > max.value ? cur : max);
 
-    const { points: labelsTimeline, keys: labelsTimelineKeys } = processLabelsTimeline(timelogs, weekStartsOn, selectedFrom);
+    const { points: labelsTimeline, keys: labelsTimelineKeys } = processLabelsTimeline(seriesLogs, weekStartsOn, selectedFrom);
     const { rows: userCategoryMatrix, keys: userCategoryKeys } = processUserCategoryMatrix(timelogs, knownMembers);
     const cfdData = processCFD(issues, weekStartsOn, selectedFrom);
 
-    const sprintDataForPersonDetails = sprintData;
+    const selectedSprintData = selectedFrom ? sprintData.slice(1, 2) : sprintData;
 
     return {
         pieData,
@@ -765,10 +705,11 @@ export function processChartData(
         barData,
         heatmapData: weeks,
         projectMetrics: {
-            sprintData,
-            totalSprints: sprintData.length,
-            averageVelocity: sprintData.length > 0
-                ? sprintData.reduce((s, sp) => s + sp.totalHours, 0) / sprintData.length
+            sprintData: selectedSprintData,
+            contextSprintData: contextTimelogs ? sprintData : undefined,
+            totalSprints: metricSprints,
+            averageVelocity: metricSprints > 0
+                ? timelogs.reduce((sum, log) => sum + log.timeSpent, 0) / TIME_CONFIG.SECONDS_PER_HOUR / metricSprints
                 : 0,
             categoryDistribution,
         },
@@ -782,7 +723,7 @@ export function processChartData(
         userCategoryMatrix,
         userCategoryKeys,
         cfdData,
-        personDetails: processPersonDetails(timelogs, sprintDataForPersonDetails, weekStartsOn),
+        personDetails: processPersonDetails(timelogs, selectedSprintData, weekStartsOn),
         issues,
     };
 }

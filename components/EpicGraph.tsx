@@ -1,4 +1,5 @@
 "use client"
+import { UiText } from './LanguageProvider';
 
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Epic, EpicIssue, Issue } from '../types/dashboard';
@@ -285,7 +286,8 @@ function SvgTree({ roots }: { roots: TreeNode[] }) {
     const toggle = useCallback((id: string) => {
         setExpandedIds(prev => {
             const next = new Set(prev);
-            next.has(id) ? next.delete(id) : next.add(id);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
             return next;
         });
     }, []);
@@ -480,13 +482,13 @@ function SvgTree({ roots }: { roots: TreeNode[] }) {
                 >
                     <p className="font-semibold text-foreground leading-snug mb-1">{hoveredNode.title}</p>
                     {hoveredNode.isEpic && hoveredNode.totalIssues != null && (
-                        <p className="text-muted-foreground">{hoveredNode.closedIssues}/{hoveredNode.totalIssues} Issues geschlossen</p>
+                        <p className="text-muted-foreground">{hoveredNode.closedIssues}/{hoveredNode.totalIssues}<UiText text={" Issues geschlossen"} /></p>
                     )}
                     <p className={`mt-1 font-medium ${hoveredNode.isClosed ? 'text-zinc-400' : 'text-emerald-400'}`}>
                         {hoveredNode.isClosed ? 'closed' : 'open'}
                     </p>
                     {!hoveredNode.isEpic && (
-                        <p className="text-muted-foreground mt-0.5 italic">↗ GitLab öffnen</p>
+                        <p className="text-muted-foreground mt-0.5 italic"><UiText text={"↗ GitLab öffnen"} /></p>
                     )}
                 </div>
             )}
@@ -539,19 +541,15 @@ export default function EpicGraph({ epics, issues }: { epics: Epic[]; issues: Is
                             checked={showClosed}
                             onChange={e => setShowClosed(e.target.checked)}
                             className="rounded border-border w-3.5 h-3.5"
-                        />
-                        Geschlossene Issues
-                        {closedIssues > 0 && (
+                        /><UiText text={"Geschlossene Issues"} />{closedIssues > 0 && (
                             <span className="text-muted-foreground/60">({closedIssues}/{totalIssues})</span>
                         )}
                     </label>
                     <div className="flex items-center gap-0.5 rounded-lg border border-border p-0.5 bg-muted/40">
                         <button onClick={() => setView('card')} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${view === 'card' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                            <List className="w-3.5 h-3.5" /> Karten
-                        </button>
+                            <List className="w-3.5 h-3.5" /><UiText text={" Karten"} /></button>
                         <button onClick={() => setView('tree')} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${view === 'tree' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                            <GitBranch className="w-3.5 h-3.5" /> Baum
-                        </button>
+                            <GitBranch className="w-3.5 h-3.5" /><UiText text={" Baum"} /></button>
                         <button onClick={() => setView('gantt')} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${view === 'gantt' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
                             <GanttChart className="w-3.5 h-3.5" /> Gantt
                         </button>
@@ -559,13 +557,12 @@ export default function EpicGraph({ epics, issues }: { epics: Epic[]; issues: Is
                             <CalendarRange className="w-3.5 h-3.5" /> Gantt v2
                         </button>
                         <button onClick={() => setView('milestones')} className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${view === 'milestones' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                            <Milestone className="w-3.5 h-3.5" /> Meilensteine
-                        </button>
+                            <Milestone className="w-3.5 h-3.5" /><UiText text={" Meilensteine"} /></button>
                     </div>
                 </div>
             }
         >
-            {visibleEpics.length === 0 && <p className="text-sm text-muted-foreground">Keine Epics gefunden.</p>}
+            {visibleEpics.length === 0 && <p className="text-sm text-muted-foreground"><UiText text={"Keine Epics gefunden."} /></p>}
 
             {view === 'card' && (
                 <div className="space-y-2">

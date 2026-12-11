@@ -23,7 +23,7 @@ export interface Issue {
         nodes: Array<{title: string}>;
     };
     milestone: Milestone | null;
-    epic: { iid: string; title: string } | null;
+    epic: { id?: string; iid: string; title: string } | null;
 }
 
 export interface EpicIssue {
@@ -55,7 +55,8 @@ export interface Epic {
 }
 
 export interface Timelog {
-    user: { name: string };
+    id?: string;
+    user: { name: string; username?: string };
     issue: {
         title: string;
         iid: string;
@@ -69,6 +70,7 @@ export interface Timelog {
 }
 
 export interface ProjectMetrics {
+    contextSprintData?: ProjectMetrics['sprintData'];
     sprintData: Array<{
         sprintStart: string;
         sprintEnd: string;

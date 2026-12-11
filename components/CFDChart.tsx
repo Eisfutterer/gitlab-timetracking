@@ -1,4 +1,5 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import { useTheme } from 'next-themes';
 import {
@@ -43,7 +44,7 @@ function SumTooltip({ active, payload, label, dark }: any) {
     const muted = dark ? '#a1a1aa' : '#71717a';
     return (
         <div style={{ backgroundColor: bg, border: `1px solid ${br}`, borderRadius: '0.625rem', padding: '8px 12px', fontSize: '0.8125rem' }}>
-            <p style={{ color: fg, fontWeight: 600, marginBottom: 6 }}>{label}</p>
+            <p style={{ color: fg, fontWeight: 600, marginBottom: 6 }}><UiText text={String(label)} /></p>
             {payload.map((p: { name: string; value: number }) => (
                 <p key={p.name} style={{ color: muted, margin: '2px 0' }}>
                     {p.name} : {p.value ?? 0}
@@ -57,25 +58,26 @@ function SumTooltip({ active, payload, label, dark }: any) {
 }
 
 export default function CFDChart({ data }: Props) {
+    const { t } = useLanguage();
     const ct = useChartTheme();
 
     return (
-        <CollapsibleCard title="Fortschrittsverlauf">
+        <CollapsibleCard title={t("Fortschrittsverlauf")}>
             {data.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Keine Daten verfügbar</p>
+                <p className="text-sm text-muted-foreground"><UiText text={"Keine Daten verfügbar"} /></p>
             ) : (
                 <ResponsiveContainer width="100%" height={280}>
                     <AreaChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke={ct.grid} />
-                        <XAxis dataKey="date" tick={{ fontSize: 11, fill: ct.axis }} />
+                        <XAxis dataKey="date" tickFormatter={t} tick={{ fontSize: 11, fill: ct.axis }} />
                         <YAxis tick={{ fontSize: 11, fill: ct.axis }} allowDecimals={false} />
                         <Tooltip
                             content={<SumTooltip dark={ct.dark} />}
                             cursor={false}
                         />
                         <Legend wrapperStyle={{ fontSize: 12 }} />
-                        <Area type="monotone" dataKey="opened" name="Offen (kumuliert)" stackId="1" stroke={COLORS.PRIMARY[0]} fill={COLORS.PRIMARY[0]} fillOpacity={0.35} />
-                        <Area type="monotone" dataKey="closed" name="Geschlossen (kumuliert)" stackId="2" stroke={COLORS.PRIMARY[1]} fill={COLORS.PRIMARY[1]} fillOpacity={0.35} />
+                        <Area type="monotone" dataKey="opened" name={t('Offen (kumuliert)')} stackId="1" stroke={COLORS.PRIMARY[0]} fill={COLORS.PRIMARY[0]} fillOpacity={0.35} />
+                        <Area type="monotone" dataKey="closed" name={t('Geschlossen (kumuliert)')} stackId="2" stroke={COLORS.PRIMARY[1]} fill={COLORS.PRIMARY[1]} fillOpacity={0.35} />
                     </AreaChart>
                 </ResponsiveContainer>
             )}
