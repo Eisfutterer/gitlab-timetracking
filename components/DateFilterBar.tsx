@@ -1,19 +1,16 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTransition, useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { GITLAB_CONFIG } from '@/config/dashboardConfig';
+import { getDateFilterMode, isoWeek, isoWeekYear } from '@/lib/dashboardFilters';
+export { isoWeek } from '@/lib/dashboardFilters';
 
 export function toDateStr(d: Date) {
     return d.toISOString().slice(0, 10);
-}
-
-export function isoWeek(d: Date): number {
-    const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    tmp.setUTCDate(tmp.getUTCDate() + 4 - (tmp.getUTCDay() || 7));
-    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
-    return Math.ceil((((tmp.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
 }
 
 interface WeekOption {
@@ -30,7 +27,7 @@ export function buildWeekOptions(projectStart: Date, today: Date): WeekOption[] 
     cur.setUTCDate(cur.getUTCDate() - (day - 1));
 
     while (cur <= today) {
-        const year = cur.getUTCFullYear();
+        const year = isoWeekYear(cur);
         const week = isoWeek(cur);
         const sunday = new Date(cur);
         sunday.setUTCDate(sunday.getUTCDate() + 6);
@@ -79,15 +76,18 @@ interface GroupOption {
 }
 
 export default function DateFilterBar() {
+    const { t } = useLanguage();
     const router = useRouter();
     const params = useSearchParams();
     const [pending, startTransition] = useTransition();
     const [groups, setGroups] = useState<GroupOption[]>([]);
-    const [mode, setMode] = useState<'kw' | 'vlw' | 'custom'>('kw');
+    const urlMode = getDateFilterMode(params.get('mode') ?? undefined, params.has('from') || params.has('to'));
+    const [mode, setMode] = useState(urlMode);
+    useEffect(() => { setMode(urlMode); }, [urlMode]);
 
     const currentFrom  = params.get('from')  ?? '';
     const currentTo    = params.get('to')    ?? '';
-    const currentGroup = params.get('group') ?? '';
+    const currentGroup = params.get('group') || 'all';
 
     const today = new Date();
     const yearEnd = new Date(Date.UTC(today.getUTCFullYear(), 11, 31));
@@ -96,16 +96,19 @@ export default function DateFilterBar() {
 
     const activeKw  = weekOptions.find(w => w.from === currentFrom && w.to === currentTo)?.value ?? '';
     const activeVlw = vlwOptions.find(w => w.from === currentFrom && w.to === currentTo)?.value ?? '';
-    const currentKw = `${today.getUTCFullYear()}-${String(isoWeek(today)).padStart(2, '0')}`;
+    const currentKw = `${isoWeekYear(today)}-${String(isoWeek(today)).padStart(2, '0')}`;
     const todayStr  = toDateStr(today);
     const currentVlw = vlwOptions.find(w => w.from <= todayStr && w.to >= todayStr)?.value ?? '';
     useEffect(() => {
-        fetch('/api/groups')
+        const load = () => fetch('/api/group-list')
             .then(r => r.json())
             .then((data: GroupOption[]) => {
                 if (Array.isArray(data)) setGroups(data);
             })
             .catch(() => {});
+        load();
+        window.addEventListener('dashboard:refresh', load);
+        return () => window.removeEventListener('dashboard:refresh', load);
     }, []);
 
     function navigate(updates: Record<string, string | null>) {
@@ -124,24 +127,24 @@ export default function DateFilterBar() {
             return;
         }
         const opt = weekOptions.find(w => w.value === val);
-        if (opt) navigate({ from: opt.from, to: opt.to });
+        if (opt) navigate({ mode: 'kw', from: opt.from, to: opt.to });
     }
 
     function handleGroupChange(e: React.ChangeEvent<HTMLSelectElement>) {
-        navigate({ group: e.target.value || null });
+        navigate({ group: e.target.value === 'all' ? null : e.target.value });
     }
 
     function handleFrom(e: React.ChangeEvent<HTMLInputElement>) {
-        if (e.target.value) navigate({ from: e.target.value });
+        navigate({ mode: 'custom', from: e.target.value || null });
     }
 
     function handleTo(e: React.ChangeEvent<HTMLInputElement>) {
-        if (e.target.value) navigate({ to: e.target.value });
+        navigate({ mode: 'custom', to: e.target.value || null });
     }
 
     function switchMode(next: 'kw' | 'vlw' | 'custom') {
         setMode(next);
-        navigate({ from: null, to: null });
+        navigate({ mode: next, from: null, to: null });
     }
 
     const selectCls = 'h-7 w-full rounded-md bg-input px-2 text-xs text-foreground border border-border focus:outline-none focus:ring-1 focus:ring-ring appearance-none cursor-pointer';
@@ -160,9 +163,7 @@ export default function DateFilterBar() {
                             ? 'bg-accent text-accent-foreground font-medium'
                             : 'text-muted-foreground hover:text-foreground hover:bg-accent/40'
                     )}
-                >
-                    KW
-                </button>
+                ><UiText text={"KW"} /></button>
                 <button
                     onClick={() => switchMode('vlw')}
                     className={cn(
@@ -171,9 +172,7 @@ export default function DateFilterBar() {
                             ? 'bg-accent text-accent-foreground font-medium'
                             : 'text-muted-foreground hover:text-foreground hover:bg-accent/40'
                     )}
-                >
-                    VLW
-                </button>
+                ><UiText text={"VLW"} /></button>
                 <button
                     onClick={() => switchMode('custom')}
                     className={cn(
@@ -182,20 +181,18 @@ export default function DateFilterBar() {
                             ? 'bg-accent text-accent-foreground font-medium'
                             : 'text-muted-foreground hover:text-foreground hover:bg-accent/40'
                     )}
-                >
-                    Zeitraum
-                </button>
+                ><UiText text={"Zeitraum"} /></button>
             </div>
 
             {/* KW dropdown */}
             {mode === 'kw' && (
                 <div>
-                    <p className={labelCls}>Kalenderwoche</p>
+                    <p className={labelCls}><UiText text={"Kalenderwoche"} /></p>
                     <select value={activeKw} onChange={handleKwChange} className={selectCls}>
-                        <option value="">Alle KWs</option>
+                        <option value=""><UiText text={"Alle KWs"} /></option>
                         {weekOptions.map(w => (
                             <option key={w.value} value={w.value}>
-                                {w.label}{w.value === currentKw ? '  ← aktuell' : ''}
+                                {t(w.label)}{w.value === currentKw ? t('  ← aktuell') : ''}
                             </option>
                         ))}
                     </select>
@@ -205,20 +202,20 @@ export default function DateFilterBar() {
             {/* VLW dropdown (Di–Mo) */}
             {mode === 'vlw' && (
                 <div>
-                    <p className={labelCls}>Vorlesungswoche (Di – Mo)</p>
+                    <p className={labelCls}><UiText text={"Vorlesungswoche (Di – Mo)"} /></p>
                     <select
                         value={activeVlw}
                         onChange={e => {
                             const opt = vlwOptions.find(w => w.value === e.target.value);
-                            if (opt) navigate({ from: opt.from, to: opt.to });
+                            if (opt) navigate({ mode: 'vlw', from: opt.from, to: opt.to });
                             else navigate({ from: null, to: null });
                         }}
                         className={selectCls}
                     >
-                        <option value="">Alle VLWs</option>
+                        <option value=""><UiText text={"Alle VLWs"} /></option>
                         {vlwOptions.map(w => (
                             <option key={w.value} value={w.value}>
-                                {w.label}{w.value === currentVlw ? '  ← aktuell' : ''}
+                                {t(w.label)}{w.value === currentVlw ? t('  ← aktuell') : ''}
                             </option>
                         ))}
                     </select>
@@ -228,16 +225,20 @@ export default function DateFilterBar() {
             {/* Custom date range */}
             {mode === 'custom' && (
                 <div>
-                    <p className={labelCls}>Zeitraum</p>
+                    <p className={labelCls}><UiText text={"Zeitraum"} /></p>
                     <div className="flex flex-col gap-1">
                         <input
                             type="date"
+                            aria-label={t("Startdatum")}
+                            max={currentTo || undefined}
                             value={currentFrom}
                             onChange={handleFrom}
                             className={selectCls}
                         />
                         <input
                             type="date"
+                            aria-label={t("Enddatum")}
+                            min={currentFrom || undefined}
                             value={currentTo}
                             onChange={handleTo}
                             className={selectCls}
@@ -249,9 +250,12 @@ export default function DateFilterBar() {
             {/* Group selector */}
             {groups.length > 0 && (
                 <div>
-                    <p className={labelCls}>Gruppe</p>
+                    <p className={labelCls}><UiText text={"Gruppe"} /></p>
                     <select value={currentGroup} onChange={handleGroupChange} className={selectCls}>
-                        <option value="">Alle Gruppen</option>
+                        <option value="all"><UiText text={"Alle Gruppen"} /></option>
+                        {!groups.some(g => g.fullPath === GITLAB_CONFIG.GROUP_PATH) && (
+                            <option value={GITLAB_CONFIG.GROUP_PATH}><UiText text={"Gruppe 4 – MergeConflict"} /></option>
+                        )}
                         {groups.map(g => (
                             <option key={g.fullPath} value={g.fullPath}>{g.name}</option>
                         ))}

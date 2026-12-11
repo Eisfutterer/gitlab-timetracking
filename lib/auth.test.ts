@@ -7,7 +7,65 @@ import {
     resetRateLimit,
     SESSION_COOKIE,
     SESSION_MAX_AGE,
+    isSessionCookieSecure,
+    getLoginRedirect,
 } from '@/lib/auth';
+
+describe('per-user login groups', () => {
+    it('defaults to all groups when the config or username entry is missing', () => {
+        vi.stubEnv('AUTH_USER_GROUPS', undefined);
+        expect(getLoginRedirect('alice')).toBe('/?group=all');
+        vi.stubEnv('AUTH_USER_GROUPS', '');
+        expect(getLoginRedirect('alice')).toBe('/?group=all');
+        vi.stubEnv('AUTH_USER_GROUPS', '{"bob":"g/b"}');
+        expect(getLoginRedirect('alice')).toBe('/?group=all');
+        expect(getLoginRedirect('constructor')).toBe('/?group=all');
+    });
+    it('uses the configured full group path and trims whitespace', () => {
+        vi.stubEnv('AUTH_USER_GROUPS', '{"alice":" dhbw-se/course/g4-mergeconflict ","bob":"g/b"}');
+        expect(getLoginRedirect('alice')).toBe('/?group=dhbw-se%2Fcourse%2Fg4-mergeconflict');
+        expect(getLoginRedirect('bob')).toBe('/?group=g%2Fb');
+    });
+    it('supports empty and explicit all-groups entries', () => {
+        vi.stubEnv('AUTH_USER_GROUPS', '{"alice":" ","bob":"all"}');
+        expect(getLoginRedirect('alice')).toBe('/?group=all');
+        expect(getLoginRedirect('bob')).toBe('/?group=all');
+    });
+    it('rejects malformed JSON', () => {
+        vi.stubEnv('AUTH_USER_GROUPS', '{invalid');
+        expect(() => getLoginRedirect('alice')).toThrow(/not valid JSON/);
+    });
+    it.each(['null', '[]', '"group"', '42'])('rejects non-object config %s', raw => {
+        vi.stubEnv('AUTH_USER_GROUPS', raw);
+        expect(() => getLoginRedirect('alice')).toThrow(/must be an object/);
+    });
+    it.each([null, 42, 'https://example.com', '//example.com', '../group', 'g/../other', 'g/"injected'])('rejects invalid group values %s', value => {
+        vi.stubEnv('AUTH_USER_GROUPS', JSON.stringify({ alice: value }));
+        expect(() => getLoginRedirect('alice')).toThrow(/invalid group path/);
+    });
+});
+
+describe('session cookie security', () => {
+    it('defaults to Secure in production and permits HTTP in development', () => {
+        vi.stubEnv('AUTH_COOKIE_SECURE', undefined);
+        vi.stubEnv('NODE_ENV', 'production');
+        expect(isSessionCookieSecure()).toBe(true);
+        vi.stubEnv('NODE_ENV', 'development');
+        expect(isSessionCookieSecure()).toBe(false);
+        vi.stubEnv('AUTH_COOKIE_SECURE', '');
+        expect(isSessionCookieSecure()).toBe(false);
+    });
+    it('supports explicit HTTPS and local HTTP settings', () => {
+        vi.stubEnv('AUTH_COOKIE_SECURE', 'true');
+        expect(isSessionCookieSecure()).toBe(true);
+        vi.stubEnv('AUTH_COOKIE_SECURE', 'false');
+        expect(isSessionCookieSecure()).toBe(false);
+    });
+    it('rejects invalid configuration instead of silently disabling Secure', () => {
+        vi.stubEnv('AUTH_COOKIE_SECURE', 'yes');
+        expect(() => isSessionCookieSecure()).toThrow(/AUTH_COOKIE_SECURE/);
+    });
+});
 
 describe('session token (node)', () => {
     it('round-trips: a created token verifies true', () => {

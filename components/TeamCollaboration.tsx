@@ -1,4 +1,5 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import React from 'react';
 import { useTheme } from 'next-themes';
@@ -42,14 +43,15 @@ const TeamCollaboration: React.FC<TeamCollaborationProps> = ({
     averageTeamMembersData,
     COLORS
 }) => {
+    const { t } = useLanguage();
     const ct = useChartTheme();
 
     return (
-        <CollapsibleCard title="Team Zusammenarbeit">
+        <CollapsibleCard title={t("Team Zusammenarbeit")}>
             <div className="grid grid-cols-1 gap-6">
                 {/* Top Collaborations */}
                 <div>
-                    <h4 className="text-sm font-medium text-muted-foreground mb-2">{CHART_TITLES.TOP_COLLABORATIONS}</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2"><UiText text={t(CHART_TITLES.TOP_COLLABORATIONS)} /></h4>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {collaborationData.slice(0, DISPLAY_CONFIG.TOP_COLLABORATIONS).map((collab, index) => (
                             <div key={index} className="rounded-lg bg-muted/50 p-4 ring-1 ring-foreground/5">
@@ -59,8 +61,7 @@ const TeamCollaboration: React.FC<TeamCollaborationProps> = ({
                                             {collab.source} + {collab.target}
                                         </p>
                                         <p className="text-xs text-muted-foreground mt-1">
-                                            {collab.value} gemeinsame Issues
-                                        </p>
+                                            {collab.value}<UiText text={" gemeinsame Issues"} /></p>
                                     </div>
                                     <span className="text-xl font-bold text-muted-foreground">#{index + 1}</span>
                                 </div>
@@ -71,11 +72,11 @@ const TeamCollaboration: React.FC<TeamCollaborationProps> = ({
 
                 {/* Average Team Members per Issue */}
                 <div>
-                    <h4 className="text-sm font-medium text-muted-foreground mb-2">{CHART_TITLES.AVERAGE_TEAM_SIZE}</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2"><UiText text={t(CHART_TITLES.AVERAGE_TEAM_SIZE)} /></h4>
                     <ResponsiveContainer width="100%" height={CHART_CONFIG.HEIGHTS.MEDIUM}>
                         <BarChart data={averageTeamMembersData} margin={{ bottom: 60 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke={ct.grid} />
-                            <XAxis
+                            <XAxis tickFormatter={t}
                                 dataKey="category"
                                 tick={{ fill: ct.axis, fontSize: 12 }}
                                 angle={CHART_CONFIG.ANGLES.LABEL_ROTATION}
@@ -95,12 +96,12 @@ const TeamCollaboration: React.FC<TeamCollaborationProps> = ({
                                 domain={[0, 'dataMax + 1']}
                             />
                             <Tooltip
-                                formatter={(value: number) => [`${value.toFixed(CHART_CONFIG.DECIMAL_PLACES)}`, TOOLTIP_LABELS.TEAM_MEMBERS]}
+                                formatter={(value: number) => [`${value.toFixed(CHART_CONFIG.DECIMAL_PLACES)}`, t(TOOLTIP_LABELS.TEAM_MEMBERS)]}
                                 labelFormatter={(label) => `${label}`}
                                 {...ct.tooltip}
                             />
                             <Legend wrapperStyle={{ color: ct.axis, fontSize: 12 }} />
-                            <Bar dataKey="averageMembers" name={CHART_LABELS.TEAM_SIZE} radius={[3, 3, 0, 0]}>
+                            <Bar dataKey="averageMembers" name={t(CHART_LABELS.TEAM_SIZE)} radius={[3, 3, 0, 0]}>
                                 {averageTeamMembersData.map((entry, index) => (
                                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                 ))}

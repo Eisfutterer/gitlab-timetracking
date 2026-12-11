@@ -1,8 +1,9 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import React from 'react';
 import { useTheme } from 'next-themes';
-import { CHART_CONFIG, CHART_TITLES, TOOLTIP_LABELS } from '@/config/dashboardConfig';
+import { CHART_TITLES, GERMAN_DAY_SHORT } from '@/config/dashboardConfig';
 import {HeatmapData} from "@/types/dashboard";
 import CollapsibleCard from './CollapsibleCard';
 
@@ -13,14 +14,43 @@ interface DetailedActivityProps {
 }
 
 const HEATMAP_COLORS_DARK = ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'];
+const DAY_LABELS = [...GERMAN_DAY_SHORT.slice(1), GERMAN_DAY_SHORT[0]];
+const MS_PER_DAY = 86400000;
+
+/** Group by actual UTC dates, independent of the input's weekday order. */
+export function buildActivityWeeks(data: HeatmapData[][]): Array<Array<{ date: string; value: number }>> {
+    const values = new Map(data.flat().map(day => [day.date, day.value]));
+    const dates = Array.from(values.keys()).sort();
+    if (dates.length === 0) return [];
+    const current = new Date(dates[0]);
+    current.setUTCDate(current.getUTCDate() - (current.getUTCDay() + 6) % 7);
+    const last = new Date(dates[dates.length - 1]);
+    const weeks = [];
+    while (current <= last) {
+        const week = [];
+        for (let i = 0; i < 7; i++) {
+            const date = current.toISOString().slice(0, 10);
+            week.push({ date, value: values.get(date) ?? 0 });
+            current.setUTCDate(current.getUTCDate() + 1);
+        }
+        weeks.push(week);
+    }
+    return weeks;
+}
 
 const DetailedActivity: React.FC<DetailedActivityProps> = ({
     heatmapData,
     HEATMAP_COLORS,
     formatTime
 }) => {
+    const { t, locale } = useLanguage();
     const { resolvedTheme } = useTheme();
     const colors = resolvedTheme === 'dark' ? HEATMAP_COLORS_DARK : HEATMAP_COLORS;
+    const weeks = buildActivityWeeks(heatmapData);
+    const dateFormatter = new Intl.DateTimeFormat(locale, {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+    });
+    const monthFormatter = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
 
     const getColorIndex = (value: number) => {
         if (value === 0) return 0;
@@ -31,11 +61,11 @@ const DetailedActivity: React.FC<DetailedActivityProps> = ({
     };
 
     return (
-        <CollapsibleCard title="Detaillierte Aktivität">
+        <CollapsibleCard title={t("Detaillierte Aktivität")}>
             <div className="space-y-6">
                 {/* GitHub-style Activity Heatmap */}
                 <div>
-                    <h4 className="text-sm font-medium text-muted-foreground mb-4">{CHART_TITLES.DAILY_ACTIVITY}</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-4"><UiText text={CHART_TITLES.DAILY_ACTIVITY} /></h4>
                     <div className="w-full">
                         <div className="w-full">
                             {/* GitHub-style grid layout */}
@@ -43,20 +73,19 @@ const DetailedActivity: React.FC<DetailedActivityProps> = ({
                                 {/* Month labels on top */}
                                 <div className="w-8"></div> {/* Spacer for day labels */}
                                 <div className="flex-1 flex space-x-1">
-                                    {heatmapData.map((week, weekIndex) => {
-                                        const firstDay = week[0];
-                                        const isFirstWeekOfMonth = weekIndex === 0 || 
-                                            (firstDay && new Date(firstDay.date).getDate() <= 7);
+                                    {weeks.map((week, weekIndex) => {
+                                         const firstDay = week[0];
+                                         const monday = new Date(firstDay.date);
+                                         const sunday = new Date(monday.getTime() + 6 * MS_PER_DAY);
+                                         const monthDate = monday.getUTCMonth() === sunday.getUTCMonth() ? monday : sunday;
+                                         const isFirstWeekOfMonth = weekIndex === 0 || monday.getUTCDate() === 1 || monday.getUTCMonth() !== sunday.getUTCMonth();
                                         
                                         return (
                                             <div 
-                                                key={weekIndex} 
+                                                    key={firstDay.date}
                                                 className={`text-xs text-muted-foreground flex-1 text-center ${isFirstWeekOfMonth ? 'visible' : 'invisible'}`}
                                             >
-                                                {firstDay && isFirstWeekOfMonth ? 
-                                                    new Date(firstDay.date).toLocaleDateString('de-DE', { month: 'short' }) : 
-                                                    ''
-                                                }
+                                                {isFirstWeekOfMonth ? monthFormatter.format(monthDate) : ''}
                                             </div>
                                         );
                                     })}
@@ -66,26 +95,28 @@ const DetailedActivity: React.FC<DetailedActivityProps> = ({
                             {/* Main heatmap grid */}
                             <div className="flex items-start space-x-2">
                                 {/* Day labels on the left */}
-                                <div className="flex flex-col space-y-1 mr-2 w-8">
-                                    {['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'].map(day => (
+                                <div className="flex flex-col space-y-1 w-8">
+                                    {DAY_LABELS.map(day => (
                                         <div key={day} className="h-6 text-xs text-muted-foreground leading-6">
-                                            {day}
+                                            {t(day)}
                                         </div>
                                     ))}
                                 </div>
                                 
                                 {/* Contribution squares */}
                                 <div className="flex-1 flex space-x-1">
-                                    {heatmapData.map((week, weekIndex) => (
-                                        <div key={weekIndex} className="flex-1 flex flex-col space-y-1">
+                                    {weeks.map(week => (
+                                        <div key={week[0].date} className="flex-1 flex flex-col space-y-1">
                                             {week.map((day, dayIndex) => (
                                                 <div
-                                                    key={dayIndex}
+                                                    key={day.date}
+                                                    data-date={day.date}
+                                                    data-weekday={DAY_LABELS[dayIndex]}
                                                     className="w-full h-6 rounded-sm border border-border/40"
                                                     style={{
                                                         backgroundColor: colors[getColorIndex(day.value)]
                                                     }}
-                                                    title={`${day.day}, ${day.month} ${day.year}: ${formatTime(day.value)}`}
+                                                    title={`${dateFormatter.format(new Date(day.date))}: ${formatTime(day.value)}`}
                                                 />
                                             ))}
                                         </div>
@@ -95,7 +126,7 @@ const DetailedActivity: React.FC<DetailedActivityProps> = ({
                             
                             {/* GitHub-style legend */}
                             <div className="mt-4 flex items-center justify-end space-x-1">
-                                <span className="text-xs text-muted-foreground mr-2">Weniger</span>
+                                <span className="text-xs text-muted-foreground mr-2"><UiText text={"Weniger"} /></span>
                                 {colors.map((color, index) => (
                                     <div
                                         key={index}
@@ -103,7 +134,7 @@ const DetailedActivity: React.FC<DetailedActivityProps> = ({
                                         style={{ backgroundColor: color }}
                                     />
                                 ))}
-                                <span className="text-xs text-muted-foreground ml-2">Mehr</span>
+                                <span className="text-xs text-muted-foreground ml-2"><UiText text={"Mehr"} /></span>
                             </div>
 
                             {/* Time legend */}
@@ -122,4 +153,4 @@ const DetailedActivity: React.FC<DetailedActivityProps> = ({
     );
 };
 
-export default DetailedActivity; 
+export default DetailedActivity;

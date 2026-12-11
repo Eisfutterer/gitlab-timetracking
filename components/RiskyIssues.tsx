@@ -1,6 +1,7 @@
 "use client"
+import { UiText, useLanguage } from './LanguageProvider';
 
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { AlertTriangle, CalendarX, FileX, ExternalLink, TrendingUp, Users, ShieldAlert, User, ChevronDown, Tag, Clock, GitBranch } from 'lucide-react';
 import { Issue, UserCategoryRow } from '../types/dashboard';
 import { LeaderboardEntry } from '../lib/processData';
@@ -156,6 +157,7 @@ type FilterKey = 'all' | RiskReason;
 type TabKey = 'all' | RiskReason | 'persons';
 
 export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatrix = [] }: RiskyIssuesProps) {
+    const { t } = useLanguage();
     const [tab, setTab] = useState<TabKey>('all');
     const [showFormula, setShowFormula] = useState(false);
 
@@ -221,23 +223,22 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                 score >= 40 ? 'text-amber-500 bg-amber-500/10 border-amber-500/20' :
                 'text-green-500 bg-green-500/10 border-green-500/20'
             }`}>
-                <ShieldAlert className="w-3 h-3" />
-                Risiko {score}/100
+                <ShieldAlert className="w-3 h-3" /><UiText text={"Risiko "} />{score}/100
             </span>
         </div>
     );
 
     return (
-        <CollapsibleCard title="Risikobehaftete Issues" extra={extraBadge}>
+        <CollapsibleCard title={t("Risikobehaftete Issues")} extra={extraBadge}>
 
             {/* ── Risk Score Section ── */}
             <div className="mb-6 rounded-xl border border-border bg-muted/20 p-4">
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                     <div>
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Gesamt-Risikoscore</p>
+                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1"><UiText text={"Gesamt-Risikoscore"} /></p>
                         <div className="flex items-end gap-2">
                             <span className={`text-4xl font-bold tabular-nums ${sc.text}`}>{score}</span>
-                            <span className="text-sm text-muted-foreground mb-1">/100 · {sc.label}</span>
+                            <span className="text-sm text-muted-foreground mb-1">/100 · {t(sc.label)}</span>
                         </div>
                         <div className="mt-2 h-2 w-48 rounded-full bg-border overflow-hidden">
                             <div className="h-full rounded-full transition-all" style={{ width: `${score}%`, backgroundColor: sc.bar }} />
@@ -249,26 +250,26 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                                 label: 'Issue-Qualität',
                                 value: issueScore,
                                 weight: '40%',
-                                desc: `${riskyIssues.length} von ${totalOpenIssues} offenen Issues: kein Label, kein Epic, keine Schätzung, fehlende Beschreibung/Datum oder hohe Abweichung`,
+                                desc: `${riskyIssues.length} ${t('von')} ${totalOpenIssues} ${t('offenen Issues: kein Label, kein Epic, keine Schätzung, fehlende Beschreibung/Datum oder hohe Abweichung')}`,
                             },
                             {
                                 label: 'Personenkonzentration',
                                 value: personScore,
                                 weight: '35%',
-                                desc: `Wie ungleich die Stunden verteilt sind — hoher Wert bedeutet starke Abhängigkeit von einzelnen Personen`,
+                                desc: t('Wie ungleich die Stunden verteilt sind — hoher Wert bedeutet starke Abhängigkeit von einzelnen Personen'),
                             },
                             {
                                 label: 'Kategorie-Abdeckung',
                                 value: categoryScore,
                                 weight: '25%',
-                                desc: `Anzahl Kategorien, die nur von einer einzigen Person abgedeckt werden (Solo-Coverage)`,
+                                desc: t('Anzahl Kategorien, die nur von einer einzigen Person abgedeckt werden (Solo-Coverage)'),
                             },
                         ].map(({ label, value, weight, desc }) => {
                             const c = scoreColor(value);
                             return (
                                 <div key={label}>
                                     <div className="flex items-center gap-2 mb-1">
-                                        <span className="font-medium text-foreground">{label}</span>
+                                        <span className="font-medium text-foreground">{t(label)}</span>
                                         <div className="flex-1 h-1.5 rounded-full bg-border overflow-hidden">
                                             <div className="h-full rounded-full" style={{ width: `${value}%`, backgroundColor: c.bar }} />
                                         </div>
@@ -289,30 +290,28 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                     onClick={() => setShowFormula(v => !v)}
                     className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                    <ChevronDown className={`w-3 h-3 transition-transform ${showFormula ? 'rotate-180' : ''}`} />
-                    Berechnung anzeigen
-                </button>
+                    <ChevronDown className={`w-3 h-3 transition-transform ${showFormula ? 'rotate-180' : ''}`} /><UiText text={"Berechnung anzeigen"} /></button>
                 {showFormula && (
                     <div className="mt-2 rounded-lg border border-border bg-muted/30 p-4 text-xs space-y-3">
-                        <p className="font-semibold text-foreground">Score = 0.4 × Issue-Qualität + 0.35 × Personenkonzentration + 0.25 × Kategorie-Abdeckung</p>
+                        <p className="font-semibold text-foreground"><UiText text={"Score = 0.4 × Issue-Qualität + 0.35 × Personenkonzentration + 0.25 × Kategorie-Abdeckung"} /></p>
                         <div className="space-y-2 text-muted-foreground">
                             <div>
-                                <span className="font-medium text-foreground">Issue-Qualität</span>
-                                <code className="ml-2 font-mono bg-muted px-1.5 py-0.5 rounded">riskyIssues / offeneIssues × 100</code>
-                                <p className="mt-0.5">Anteil offener Issues mit mind. einem Risiko: kein Label, kein Epic, keine Schätzung, keine Beschreibung, kein Datum oder Abweichung &gt;{DEVIATION_THRESHOLD}%.</p>
+                                <span className="font-medium text-foreground"><UiText text={"Issue-Qualität"} /></span>
+                                <code className="ml-2 font-mono bg-muted px-1.5 py-0.5 rounded"><UiText text={"riskyIssues / offeneIssues × 100"} /></code>
+                                <p className="mt-0.5"><UiText text={"Anteil offener Issues mit mind. einem Risiko: kein Label, kein Epic, keine Schätzung, keine Beschreibung, kein Datum oder Abweichung >"} />{DEVIATION_THRESHOLD}%.</p>
                             </div>
                             <div>
-                                <span className="font-medium text-foreground">Personenkonzentration</span>
-                                <code className="ml-2 font-mono bg-muted px-1.5 py-0.5 rounded">(topAnteil − fairAnteil) / (100 − fairAnteil) × 100</code>
-                                <p className="mt-0.5">Wie weit der größte Stundenanteil vom gleichmäßigen fairen Anteil (100% / Teamgröße) abweicht. Bei perfekter Gleichverteilung → 0.</p>
+                                <span className="font-medium text-foreground"><UiText text={"Personenkonzentration"} /></span>
+                                <code className="ml-2 font-mono bg-muted px-1.5 py-0.5 rounded"><UiText text={"(topAnteil − fairAnteil) / (100 − fairAnteil) × 100"} /></code>
+                                <p className="mt-0.5"><UiText text={"Wie weit der größte Stundenanteil vom gleichmäßigen fairen Anteil (100% / Teamgröße) abweicht. Bei perfekter Gleichverteilung → 0."} /></p>
                             </div>
                             <div>
-                                <span className="font-medium text-foreground">Kategorie-Abdeckung</span>
-                                <code className="ml-2 font-mono bg-muted px-1.5 py-0.5 rounded">soloKategorien / alleKategorien × 100</code>
-                                <p className="mt-0.5">Anteil der Kategorien, die nur von einer einzigen Person abgedeckt werden. Fällt diese Person aus, fehlt die Kategorie komplett.</p>
+                                <span className="font-medium text-foreground"><UiText text={"Kategorie-Abdeckung"} /></span>
+                                <code className="ml-2 font-mono bg-muted px-1.5 py-0.5 rounded"><UiText text={"soloKategorien / alleKategorien × 100"} /></code>
+                                <p className="mt-0.5"><UiText text={"Anteil der Kategorien, die nur von einer einzigen Person abgedeckt werden. Fällt diese Person aus, fehlt die Kategorie komplett."} /></p>
                             </div>
                         </div>
-                        <p className="text-muted-foreground/60 pt-1 border-t border-border">Skala: 0–39 Niedrig · 40–69 Mittel · 70–100 Hoch</p>
+                        <p className="text-muted-foreground/60 pt-1 border-t border-border"><UiText text={"Skala: 0–39 Niedrig · 40–69 Mittel · 70–100 Hoch"} /></p>
                     </div>
                 )}
             </div>
@@ -343,7 +342,7 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                             }`}
                         >
                             <span className={active && meta ? meta.color.split(' ')[0] : ''}>{icon}</span>
-                            {label}
+                            {t(label)}
                             <span className="opacity-60">({count})</span>
                         </button>
                     );
@@ -359,9 +358,7 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                             : 'border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                 >
-                    <Users className="w-3.5 h-3.5" />
-                    Personen
-                    <span className="opacity-60">({personRisks.length})</span>
+                    <Users className="w-3.5 h-3.5" /><UiText text={"Personen"} /><span className="opacity-60">({personRisks.length})</span>
                 </button>
             </div>
             {/* leftover from old tab code removed */}
@@ -370,7 +367,7 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
             {tab !== 'persons' && (
                 <>
                     {filtered.length === 0 && (
-                        <p className="text-sm text-muted-foreground py-4 text-center">Keine Treffer.</p>
+                        <p className="text-sm text-muted-foreground py-4 text-center"><UiText text={"Keine Treffer."} /></p>
                     )}
 
                     <div className="overflow-x-auto rounded-lg border border-border">
@@ -378,11 +375,11 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                             <thead>
                                 <tr className="border-b border-border bg-muted/40">
                                     <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Issue</th>
-                                    <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Risiken</th>
-                                    <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Kategorie</th>
-                                    <th className="px-3 py-2.5 text-right text-xs font-medium text-muted-foreground whitespace-nowrap">Geschätzt</th>
-                                    <th className="px-3 py-2.5 text-right text-xs font-medium text-muted-foreground whitespace-nowrap">Tatsächlich</th>
-                                    <th className="px-3 py-2.5 text-right text-xs font-medium text-muted-foreground whitespace-nowrap">Abweichung</th>
+                                    <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap"><UiText text={"Risiken"} /></th>
+                                    <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap"><UiText text={"Kategorie"} /></th>
+                                    <th className="px-3 py-2.5 text-right text-xs font-medium text-muted-foreground whitespace-nowrap"><UiText text={"Geschätzt"} /></th>
+                                    <th className="px-3 py-2.5 text-right text-xs font-medium text-muted-foreground whitespace-nowrap"><UiText text={"Tatsächlich"} /></th>
+                                    <th className="px-3 py-2.5 text-right text-xs font-medium text-muted-foreground whitespace-nowrap"><UiText text={"Abweichung"} /></th>
                                     <th className="px-3 py-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Assignee</th>
                                 </tr>
                             </thead>
@@ -423,7 +420,7 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                                                         const m = REASON_META[r];
                                                         return (
                                                             <span key={r} className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${m.color}`}>
-                                                                {m.icon}{m.label}
+                                                                {m.icon}{t(m.label)}
                                                             </span>
                                                         );
                                                     })}
@@ -434,7 +431,7 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                                                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border"
                                                         style={{ color: categoryColor, backgroundColor: categoryColor + '15', borderColor: categoryColor + '30' }}
                                                     >
-                                                        {category}
+                                                        {t(category)}
                                                     </span>
                                                 ) : <span className="text-muted-foreground/40">—</span>}
                                             </td>
@@ -468,7 +465,7 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
 
                     {counts.all > 0 && (
                         <p className="mt-3 text-xs text-muted-foreground text-right">
-                            {filtered.length} von {totalOpenIssues} offenen Issues · Abweichungsschwelle: &gt;{DEVIATION_THRESHOLD}%
+                            {filtered.length}<UiText text={" von "} />{totalOpenIssues}<UiText text={" offenen Issues · Abweichungsschwelle: >"} />{DEVIATION_THRESHOLD}%
                         </p>
                     )}
                 </>
@@ -479,8 +476,8 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                 <>
                     {personRisks.length === 0 ? (
                         <div className="py-8 text-center">
-                            <p className="text-sm text-green-500 font-medium">Keine kritischen Personenabhängigkeiten erkannt.</p>
-                            <p className="text-xs text-muted-foreground mt-1">Alle Teammitglieder tragen gleichmäßig bei.</p>
+                            <p className="text-sm text-green-500 font-medium"><UiText text={"Keine kritischen Personenabhängigkeiten erkannt."} /></p>
+                            <p className="text-xs text-muted-foreground mt-1"><UiText text={"Alle Teammitglieder tragen gleichmäßig bei."} /></p>
                         </div>
                     ) : (
                         <div className="space-y-3">
@@ -499,8 +496,7 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                                                 <div>
                                                     <p className="text-sm font-semibold text-foreground">{name}</p>
                                                     <p className="text-xs text-muted-foreground mt-0.5">
-                                                        {percentage.toFixed(1)}% aller Stunden · {overload}× fairer Anteil
-                                                    </p>
+                                                        {percentage.toFixed(1)}<UiText text={"% aller Stunden · "} />{overload}<UiText text={"× fairer Anteil"} /></p>
                                                 </div>
                                             </div>
                                             <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${
@@ -508,27 +504,26 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                                                     ? 'text-red-500 bg-red-500/10 border-red-500/20'
                                                     : 'text-amber-500 bg-amber-500/10 border-amber-500/20'
                                             }`}>
-                                                {severity === 'high' ? 'Kritisch' : 'Erhöht'}
+                                                {t(severity === 'high' ? 'Kritisch' : 'Erhöht')}
                                             </span>
                                         </div>
 
                                         <div className="mt-3 space-y-1.5">
                                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                                 <TrendingUp className="w-3 h-3 shrink-0" />
-                                                <span>Schlüsselperson: hoher Stundenanteil birgt Ausfallrisiko</span>
+                                                <span><UiText text={"Schlüsselperson: hoher Stundenanteil birgt Ausfallrisiko"} /></span>
                                             </div>
                                             {isSoloCoverage.length > 0 && (
                                                 <div className="flex items-start gap-2 text-xs text-muted-foreground">
                                                     <ShieldAlert className="w-3 h-3 shrink-0 mt-0.5" />
-                                                    <span>
-                                                        Einziger Contributor in:{' '}
+                                                    <span><UiText text={"Einziger Contributor in:"} />{' '}
                                                         {isSoloCoverage.map((cat, i) => (
                                                             <span key={cat}>
                                                                 <span
                                                                     className="font-medium"
                                                                     style={{ color: COLORS.CATEGORY[cat as keyof typeof COLORS.CATEGORY] ?? '#94a3b8' }}
                                                                 >
-                                                                    {cat}
+                                                                    {t(cat)}
                                                                 </span>
                                                                 {i < isSoloCoverage.length - 1 ? ', ' : ''}
                                                             </span>
@@ -563,10 +558,10 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                             <table className="w-full text-xs">
                                 <thead>
                                     <tr className="border-b border-border bg-muted/40">
-                                        <th className="px-3 py-2 text-left font-medium text-muted-foreground">Person</th>
-                                        <th className="px-3 py-2 text-right font-medium text-muted-foreground">Stunden</th>
-                                        <th className="px-3 py-2 text-right font-medium text-muted-foreground">Anteil</th>
-                                        <th className="px-3 py-2 text-left font-medium text-muted-foreground">Verteilung</th>
+                                        <th className="px-3 py-2 text-left font-medium text-muted-foreground"><UiText text={"Person"} /></th>
+                                        <th className="px-3 py-2 text-right font-medium text-muted-foreground"><UiText text={"Stunden"} /></th>
+                                        <th className="px-3 py-2 text-right font-medium text-muted-foreground"><UiText text={"Anteil"} /></th>
+                                        <th className="px-3 py-2 text-left font-medium text-muted-foreground"><UiText text={"Verteilung"} /></th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border">
@@ -600,9 +595,7 @@ export default function RiskyIssues({ issues, leaderboard = [], userCategoryMatr
                                     })}
                                 </tbody>
                             </table>
-                            <p className="px-3 py-2 text-xs text-muted-foreground border-t border-border">
-                                Schwelle: &gt;{Math.round(100 / leaderboard.length * 1.5)}% (1.5× fairer Anteil bei {leaderboard.length} Personen)
-                            </p>
+                            <p className="px-3 py-2 text-xs text-muted-foreground border-t border-border"><UiText text={"Schwelle: >"} />{Math.round(100 / leaderboard.length * 1.5)}<UiText text={"% (1.5× fairer Anteil bei "} />{leaderboard.length}<UiText text={"Personen)"} /></p>
                         </div>
                     )}
                 </>

@@ -1,4 +1,5 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
@@ -25,6 +26,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 export default function PersonDetailModal({ person, onClose, sprintData }: Props) {
+    const { t } = useLanguage();
     const { resolvedTheme } = useTheme();
     const dark = resolvedTheme === 'dark';
     const chartTheme = {
@@ -75,8 +77,7 @@ export default function PersonDetailModal({ person, onClose, sprintData }: Props
                 <div className="flex items-start justify-between gap-4 mb-6">
                     <div>
                         <h2 className="text-xl font-semibold text-foreground">{person.name}</h2>
-                        <p className="text-sm text-muted-foreground mt-0.5">
-                            Rang #{person.rank} · {person.issueCount} Issues
+                        <p className="text-sm text-muted-foreground mt-0.5"><UiText text={"Rang #"} />{person.rank} · {person.issueCount} Issues
                         </p>
                     </div>
                     <button
@@ -95,7 +96,7 @@ export default function PersonDetailModal({ person, onClose, sprintData }: Props
                         { label: 'Issues', value: String(person.issueCount) },
                     ].map(kpi => (
                         <div key={kpi.label} className="rounded-xl bg-background ring-1 ring-foreground/8 p-4">
-                            <p className="text-xs text-muted-foreground mb-1">{kpi.label}</p>
+                            <p className="text-xs text-muted-foreground mb-1">{t(kpi.label)}</p>
                             <p className="text-lg font-semibold text-foreground">{kpi.value}</p>
                         </div>
                     ))}
@@ -103,7 +104,7 @@ export default function PersonDetailModal({ person, onClose, sprintData }: Props
 
                 {/* Category breakdown */}
                 <div className="mb-6">
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Kategorien</p>
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3"><UiText text={"Kategorien"} /></p>
                     <div className="space-y-3">
                         {categoryRows.filter(r => r.hours > 0).map(row => (
                             <div key={row.name}>
@@ -113,7 +114,7 @@ export default function PersonDetailModal({ person, onClose, sprintData }: Props
                                             className="h-2 w-2 rounded-full shrink-0"
                                             style={{ backgroundColor: row.color }}
                                         />
-                                        <span className="text-foreground truncate">{row.name}</span>
+                                        <span className="text-foreground truncate">{t(row.name)}</span>
                                     </div>
                                     <span className="text-muted-foreground tabular-nums shrink-0 ml-3">
                                         {row.hours.toFixed(1)} h ({row.pct.toFixed(0)}%)
@@ -128,7 +129,7 @@ export default function PersonDetailModal({ person, onClose, sprintData }: Props
                             </div>
                         ))}
                         {categoryRows.every(r => r.hours === 0) && (
-                            <p className="text-sm text-muted-foreground">Keine Kategorien erfasst</p>
+                            <p className="text-sm text-muted-foreground"><UiText text={"Keine Kategorien erfasst"} /></p>
                         )}
                     </div>
                 </div>
@@ -136,12 +137,12 @@ export default function PersonDetailModal({ person, onClose, sprintData }: Props
                 {/* Time by sprint */}
                 {person.hoursBySprintNumber.length > 0 && (
                     <div className="mb-6">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Zeit pro KW</p>
+                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3"><UiText text={"Zeit pro KW"} /></p>
                         <div className="space-y-2">
                             {person.hoursBySprintNumber.map((h, i) => (
                                 <div key={i} className="flex items-center gap-3 text-sm">
                                     <span className="w-28 shrink-0 text-muted-foreground">
-                                        {sprintData[i]?.sprintStart ?? `KW ${i + 1}`}
+                                        {t(sprintData[i]?.sprintStart ?? `KW ${i + 1}`)}
                                     </span>
                                     <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                                         <div
@@ -161,7 +162,7 @@ export default function PersonDetailModal({ person, onClose, sprintData }: Props
                 {/* Cumulative hours chart */}
                 {person.hoursBySprintNumber.length > 0 && (
                     <div>
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">Kumulativer Fortschritt</p>
+                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3"><UiText text={"Kumulativer Fortschritt"} /></p>
                         <ResponsiveContainer width="100%" height={160}>
                             <AreaChart
                                 data={person.hoursBySprintNumber.map((_, i) => ({
@@ -171,10 +172,10 @@ export default function PersonDetailModal({ person, onClose, sprintData }: Props
                                 margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
                             >
                                 <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
-                                <XAxis dataKey="sprint" tick={{ fill: chartTheme.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+                                <XAxis dataKey="sprint" tickFormatter={t} tick={{ fill: chartTheme.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
                                 <YAxis tick={{ fill: chartTheme.axis, fontSize: 11 }} axisLine={false} tickLine={false} unit=" h" />
                                 <Tooltip
-                                    formatter={(v: number) => [`${v.toFixed(1)} h`, 'Kumuliert']}
+                                    formatter={(v: number) => [`${v.toFixed(1)} h`, t('Kumuliert')]}
                                     contentStyle={chartTheme.tooltip.contentStyle}
                                     labelStyle={chartTheme.tooltip.labelStyle}
                                     itemStyle={chartTheme.tooltip.itemStyle}

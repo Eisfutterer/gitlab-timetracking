@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './LanguageProvider';
 
 import { PersonDetail } from '@/types/dashboard';
 import CollapsibleCard from './CollapsibleCard';
@@ -17,7 +18,8 @@ function topCategory(hours: Record<string, number>): string {
     return best;
 }
 
-export default function FocusCard({ personDetails: _, projectMetrics }: Props) {
+export default function FocusCard({ projectMetrics }: Props) {
+    const { t } = useLanguage();
     const sprints = projectMetrics.sprintData;
     const lastIdx = sprints.length - 1;
     const prevIdx = sprints.length - 2;
@@ -28,15 +30,15 @@ export default function FocusCard({ personDetails: _, projectMetrics }: Props) {
     const lastLabel  = prevIdx >= 0 ? sprints[prevIdx].sprintStart : 'Vorherig';
 
     return (
-        <CollapsibleCard title="Fokus">
+        <CollapsibleCard title={t("Fokus")}>
             <div className="grid grid-cols-2 gap-6">
                 <div>
-                    <p className="text-xs text-muted-foreground mb-1">{lastLabel}</p>
-                    <p className="text-lg font-bold text-foreground">{lastCycle}</p>
+                    <p className="text-xs text-muted-foreground mb-1">{t(lastLabel)}</p>
+                    <p className="text-lg font-bold text-foreground">{t(lastCycle)}</p>
                 </div>
                 <div>
-                    <p className="text-xs text-muted-foreground mb-1">{thisLabel}</p>
-                    <p className="text-lg font-bold text-foreground">{thisCycle}</p>
+                    <p className="text-xs text-muted-foreground mb-1">{t(thisLabel)}</p>
+                    <p className="text-lg font-bold text-foreground">{t(thisCycle)}</p>
                 </div>
             </div>
         </CollapsibleCard>

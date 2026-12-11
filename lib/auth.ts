@@ -39,6 +39,14 @@ export function verifySessionToken(token: string): boolean {
 
 export { SESSION_COOKIE, SESSION_MAX_AGE };
 
+export function isSessionCookieSecure(): boolean {
+  const setting = process.env.AUTH_COOKIE_SECURE;
+  if (setting === 'true') return true;
+  if (setting === 'false') return false;
+  if (setting !== undefined && setting !== '') throw new Error('AUTH_COOKIE_SECURE must be true or false');
+  return process.env.NODE_ENV === 'production';
+}
+
 // ── User store ───────────────────────────────────────────────────────────────
 
 export function getUserHashes(): Record<string, string> {
@@ -49,6 +57,28 @@ export function getUserHashes(): Record<string, string> {
   } catch {
     throw new Error('AUTH_USERS is not valid JSON');
   }
+}
+
+/** Per-user landing page preference; this does not restrict group access. */
+export function getLoginRedirect(username: string): string {
+  const raw = process.env.AUTH_USER_GROUPS;
+  if (!raw) return '/?group=all';
+  let groups: unknown;
+  try {
+    groups = JSON.parse(raw);
+  } catch {
+    throw new Error('AUTH_USER_GROUPS is not valid JSON');
+  }
+  if (groups === null || typeof groups !== 'object' || Array.isArray(groups)) {
+    throw new Error('AUTH_USER_GROUPS must be an object mapping usernames to group paths');
+  }
+  for (const value of Object.values(groups)) {
+    if (typeof value !== 'string' || (value.trim() !== '' && !/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*$/.test(value.trim()))) {
+      throw new Error('AUTH_USER_GROUPS contains an invalid group path');
+    }
+  }
+  const group = Object.hasOwn(groups, username) ? (groups as Record<string, string>)[username].trim() : '';
+  return `/?group=${encodeURIComponent(group || 'all')}`;
 }
 
 // ── Rate limiter (in-memory, per IP) ─────────────────────────────────────────

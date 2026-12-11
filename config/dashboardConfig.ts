@@ -54,6 +54,11 @@ export function resolveCategoryLabel(title: string): string | null {
     return pattern?.category ?? null;
 }
 
+/** Distinct canonical categories, so aliases never count the same work twice. */
+export function resolveCategoryLabels(titles: string[]): string[] {
+    return Array.from(new Set(titles.map(resolveCategoryLabel).filter((category): category is string => category !== null)));
+}
+
 // Exact-match aliases from other groups' label names → canonical category
 export const CATEGORY_ALIASES: Record<string, string> = {
     'architecture':       CATEGORIES.ARCHITEKTUR_DESIGN,
@@ -209,4 +214,4 @@ export const CHART_TITLES = {
     ISSUE_COMPLEXITY: 'Issue Komplexität',
     TIME_COMPARISON: 'Zeitvergleich nach Kategorien',
     DAILY_ACTIVITY: 'Tägliche Aktivität'
-} as const; 
+} as const;

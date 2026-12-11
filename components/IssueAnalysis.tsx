@@ -1,4 +1,5 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import React from 'react';
 import { useTheme } from 'next-themes';
@@ -37,17 +38,18 @@ function useChartTheme() {
 }
 
 const IssueAnalysis: React.FC<IssueAnalysisProps> = ({ issueComplexityData, COLORS }) => {
+    const { t } = useLanguage();
     const ct = useChartTheme();
 
     return (
-        <CollapsibleCard title="Issue Analyse">
+        <CollapsibleCard title={t("Issue Analyse")}>
             <div className="grid grid-cols-1 gap-6">
                 <div>
-                    <h4 className="text-sm font-medium text-muted-foreground mb-2">{CHART_TITLES.ISSUE_COMPLEXITY}</h4>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2"><UiText text={t(CHART_TITLES.ISSUE_COMPLEXITY)} /></h4>
                     <ResponsiveContainer width="100%" height={CHART_CONFIG.HEIGHTS.MEDIUM}>
                         <BarChart data={issueComplexityData} margin={{ bottom: 60 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke={ct.grid} />
-                            <XAxis
+                            <XAxis tickFormatter={t}
                                 dataKey="category"
                                 tick={{ fill: ct.axis, fontSize: 12 }}
                                 angle={CHART_CONFIG.ANGLES.LABEL_ROTATION}
@@ -66,12 +68,12 @@ const IssueAnalysis: React.FC<IssueAnalysisProps> = ({ issueComplexityData, COLO
                                 }}
                             />
                             <Tooltip
-                                formatter={(value: number) => [`${value.toFixed(CHART_CONFIG.DECIMAL_PLACES)}h`, TOOLTIP_LABELS.HOURS]}
+                                formatter={(value: number) => [`${value.toFixed(CHART_CONFIG.DECIMAL_PLACES)}h`, t(TOOLTIP_LABELS.HOURS)]}
                                 labelFormatter={(label) => `${label}`}
                                 {...ct.tooltip}
                             />
                             <Legend wrapperStyle={{ color: ct.axis, fontSize: 12 }} />
-                            <Bar dataKey="averageTime" name={CHART_LABELS.AVERAGE_TIME_PER_ISSUE} radius={[3, 3, 0, 0]}>
+                            <Bar dataKey="averageTime" name={t(CHART_LABELS.AVERAGE_TIME_PER_ISSUE)} radius={[3, 3, 0, 0]}>
                                 {issueComplexityData.map((entry, index) => (
                                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                 ))}
@@ -85,4 +87,4 @@ const IssueAnalysis: React.FC<IssueAnalysisProps> = ({ issueComplexityData, COLO
 };
 
 export default IssueAnalysis;
- 
+

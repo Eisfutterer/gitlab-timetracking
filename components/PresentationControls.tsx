@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from './LanguageProvider';
 
 import { ChevronLeft, ChevronRight, X, Maximize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export default function PresentationControls({ sections, currentIndex, onPrev, onNext, onExit }: Props) {
+    const { t } = useLanguage();
     const section = sections[currentIndex];
 
     return (
@@ -21,7 +23,7 @@ export default function PresentationControls({ sections, currentIndex, onPrev, o
             </Button>
 
             <span className="min-w-[160px] text-center text-sm font-medium text-white dark:text-gray-900">
-                {section?.label ?? ''} ({currentIndex + 1}/{sections.length})
+                {t(section?.label ?? '')} ({currentIndex + 1}/{sections.length})
             </span>
 
             <Button variant="ghost" size="sm" onClick={onNext} disabled={currentIndex === sections.length - 1} className="text-white dark:text-gray-900">
@@ -38,8 +40,9 @@ export default function PresentationControls({ sections, currentIndex, onPrev, o
 }
 
 export function PresentationToggle({ onEnter }: { onEnter: () => void }) {
+    const { t } = useLanguage();
     return (
-        <Button variant="ghost" size="sm" onClick={onEnter} aria-label="Präsentationsmodus starten" title="Präsentationsmodus">
+        <Button variant="ghost" size="sm" onClick={onEnter} aria-label={t("Präsentationsmodus starten")} title={t("Präsentationsmodus")}>
             <Maximize2 className="h-4 w-4" />
         </Button>
     );

@@ -125,7 +125,7 @@ async function probeGitLab(groupPath: string | null): Promise<ProbeResult> {
 
 export async function GET(req: NextRequest) {
     const groupParam = req.nextUrl.searchParams.get('group');
-    const groupPath = groupParam && groupParam.trim() ? groupParam.trim() : null;
+    const groupPath = !groupParam?.trim() || groupParam.trim() === 'all' ? null : groupParam.trim();
 
     const probe = await probeGitLab(groupPath);
 

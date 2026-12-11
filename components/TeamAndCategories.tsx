@@ -4,7 +4,7 @@ import React from 'react';
 import { useTheme } from 'next-themes';
 import {
     PieChart, Pie, Cell,
-    BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Legend,
+    Tooltip,
     ResponsiveContainer
 } from 'recharts';
 import { CHART_CONFIG, CHART_TITLES, TOOLTIP_LABELS, COLORS as CFG_COLORS } from '../config/dashboardConfig';
@@ -37,7 +37,7 @@ function useChartTheme() {
     };
 }
 
-const TeamAndCategories: React.FC<TeamAndCategoriesProps> = ({ pieData, barData, COLORS }) => {
+const TeamAndCategories: React.FC<TeamAndCategoriesProps> = ({ pieData }) => {
     const ct = useChartTheme();
 
     return (

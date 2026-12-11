@@ -1,8 +1,9 @@
 'use client';
+import { UiText, useLanguage } from './LanguageProvider';
 
 import { UserCategoryRow } from '@/types/dashboard';
 import { cn } from '@/lib/utils';
-import { COLORS, CATEGORIES } from '@/config/dashboardConfig';
+import { COLORS } from '@/config/dashboardConfig';
 import CollapsibleCard from './CollapsibleCard';
 
 interface Props {
@@ -11,26 +12,27 @@ interface Props {
 }
 
 export default function UserCategoryMatrix({ rows, keys }: Props) {
+    const { t } = useLanguage();
     const colTotals = Object.fromEntries(
         keys.map(k => [k, rows.reduce((sum, r) => sum + ((r[k] as number) || 0), 0)])
     );
     const grandTotal = rows.reduce((sum, r) => sum + (r.total as number), 0);
 
     return (
-        <CollapsibleCard title="User-Kategorie-Matrix" className="overflow-x-auto">
+        <CollapsibleCard title={t("User-Kategorie-Matrix")} className="overflow-x-auto">
             {rows.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Keine Daten verfügbar</p>
+                <p className="text-sm text-muted-foreground"><UiText text={"Keine Daten verfügbar"} /></p>
             ) : (
                 <table className="w-full text-sm">
                     <thead>
                         <tr className="border-b border-border">
-                            <th className="pb-2 text-left font-medium text-muted-foreground">Mitglied</th>
+                            <th className="pb-2 text-left font-medium text-muted-foreground"><UiText text={"Mitglied"} /></th>
                             {keys.map(k => (
                                 <th key={k} className="pb-2 px-2 text-right font-medium text-muted-foreground whitespace-nowrap">
-                                    {k}
+                                    {t(k)}
                                 </th>
                             ))}
-                            <th className="pb-2 px-2 text-right font-medium text-muted-foreground">Gesamt</th>
+                            <th className="pb-2 px-2 text-right font-medium text-muted-foreground"><UiText text={"Gesamt"} /></th>
                             <th className="pb-2 pl-2 text-right font-medium text-muted-foreground">%</th>
                         </tr>
                     </thead>
@@ -54,7 +56,7 @@ export default function UserCategoryMatrix({ rows, keys }: Props) {
                     </tbody>
                     <tfoot>
                         <tr className="border-t-2 border-border">
-                            <td className="pt-2 pr-4 font-semibold text-muted-foreground">Gesamt</td>
+                            <td className="pt-2 pr-4 font-semibold text-muted-foreground"><UiText text={"Gesamt"} /></td>
                             {keys.map(k => {
                                 const color = COLORS.CATEGORY[k as keyof typeof COLORS.CATEGORY];
                                 return (
